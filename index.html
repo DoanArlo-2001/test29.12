@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Sa bàn 3D Khẩn cấp Y tế</title>
+<meta name="claude:search" content="Mô phỏng 3D sa bàn Robotics for Good Youth Challenge 2026–2027, chủ đề Health Emergencies. Xem sân đúng kích thước, cho robot tự chạy, tự lái robot hoặc kéo quân bằng tay, và xem điểm Junior hay Senior tính trực tiếp. Bàn gỗ, mặt bảng trắng bóng trong nhà thi đấu. 3D robot competition field simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Sa bàn 3D"></canvas>
+<div id="labels"></div>
+<p id="loading">Đang dựng sa bàn…</p>
+
+<header>
+  <div class="brand"><h1>Sa bàn Khẩn cấp Y tế</h1><p>Robotics for Good 2026–2027 · bản mô phỏng không chính thức</p></div>
+  <div class="board" aria-live="off">
+    <div class="team a"><span>Đội A</span><b id="sa">0</b></div>
+    <time id="clock">2:00</time>
+    <div class="team b"><b id="sb">0</b><span>Đội B</span></div>
+  </div>
+  <div class="right">
+    <div class="seg" id="cat"><button data-v="junior">Junior</button><button data-v="senior">Senior</button></div>
+    <button id="sheetBtn" aria-expanded="false">Bảng điểm</button>
+  </div>
+</header>
+
+<button id="camBtn" aria-expanded="false" aria-controls="cams">Góc nhìn</button>
+<nav id="cams" aria-label="Góc máy"></nav>
+
+<aside id="sheet" hidden>
+  <div class="head"><h2>Bảng điểm</h2><button id="sheetX" aria-label="Đóng bảng điểm">✕</button></div>
+  <p class="note" id="sheetNote"></p>
+  <table><thead><tr><th>Hạng mục</th><th>Điểm</th><th>A</th><th>B</th></tr></thead><tbody id="rows"></tbody></table>
+  <div class="fault"><span>Ghi lỗi −20 điểm</span>
+    <span>A <button data-f="A-" aria-label="Bớt lỗi đội A">−</button><button data-f="A+" aria-label="Thêm lỗi đội A">+</button></span>
+    <span>B <button data-f="B-" aria-label="Bớt lỗi đội B">−</button><button data-f="B+" aria-label="Thêm lỗi đội B">+</button></span></div>
+  <p class="note">Lỗi −20: chạm robot khi đang chạy, can thiệp sân hoặc quân, khởi động lại hay sửa chương trình trái phép, robot rời hẳn khỏi sân.</p>
+</aside>
+
+<div id="card" hidden><button id="cardX" aria-label="Đóng">✕</button><h3></h3><p></p></div>
+<div id="toast" role="status"></div>
+
+<div id="pad" hidden>
+  <div id="stick" aria-label="Cần lái"><i></i></div>
+  <div id="cargo"></div>
+</div>
+
+<footer>
+  <p id="status"></p>
+  <div class="bar">
+    <div class="seg" id="mode"><button data-v="auto">Tự chạy</button><button data-v="drive">Tự lái</button><button data-v="hand">Xếp tay</button></div>
+    <button id="play" class="go">Bắt đầu</button>
+    <button id="reset">Đặt lại</button>
+    <button id="shuffle">Xáo vị trí</button>
+    <button id="undo">Hoàn tác</button>
+    <button id="ideal">Xếp mẫu tối đa</button>
+    <div class="seg" id="speed"><button data-v="1">1×</button><button data-v="2">2×</button><button data-v="4">4×</button></div>
+  </div>
+</footer>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
