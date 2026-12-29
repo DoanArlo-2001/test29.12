@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { Field } from './field.js';
-import { Robot } from './robot.js';
+import { Robot, PORTS, SPEC } from './robot.js';
 import * as R from './rules.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -13,25 +13,26 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 world.setLevel(qs.has('q') ? +qs.get('q') : coarse ? 1 : 2);
 const A = new Field('A', world.whiteboard), B = new Field('B', world.whiteboard), fields = [A, B];
 scene.add(A.root, B.root);
-const ra = new Robot(A, 'MEDI-01', 0xc4211f), rb = new Robot(B, 'CARE-02', 0x1b62b5), robots = [ra, rb];
+const ra = new Robot(A, 'MEDI-IQ', 0xc4211f), rb = new Robot(B, 'CARE-IQ', 0x1b62b5), robots = [ra, rb];
 
 const DUR = 120;
-const S = { mode: 'auto', cat: 'junior', run: false, ended: false, t: DUR, speed: 1, faults: { A: 0, B: 0 }, layout: null, undo: [], labels: true, dims: false, cam: 'main' };
+const S = { mode: 'auto', cat: 'senior', run: false, ended: false, t: DUR, speed: 1, faults: { A: 0, B: 0 }, layout: null, undo: [], labels: true, dims: false, cam: 'main' };
 
 // ---------- trạng thái trận đấu
 function reset(newLayout = false) {
   if (newLayout || !S.layout || S.cat === 'junior') S.layout = R.makeLayout(S.cat);
   S.run = S.ended = false; S.t = DUR; S.faults = { A: 0, B: 0 }; S.undo = [];
   fields.forEach(f => f.setup(S.layout));
-  robots.forEach(r => { r.reset(); r.g.visible = S.mode !== 'hand'; r.aim.visible = false; });
+  robots.forEach(r => { r.reset(S.mode !== 'hand', r === ra && S.mode === 'drive'); r.noise = !(r === ra && S.mode === 'drive'); r.g.visible = S.mode !== 'hand'; r.aim.visible = false; });
+  fields.forEach(f => f.sync());
   $('#toast').classList.remove('on'); ui();
 }
 function play() {
   if (S.ended) { reset(true); return; }
   S.run = !S.run;
   if (S.run && S.t === DUR && !ra.proc) {
-    ra.proc = S.mode === 'drive' ? ra.manualStart() : ra.plan();
-    rb.proc = rb.plan(); if (S.mode === 'drive') setCam('follow');
+    ra.proc = S.mode === 'drive' ? ra.manualStart() : ra.plan(false);
+    rb.proc = rb.plan(true); if (S.mode === 'drive') setCam('follow');
   }
   ui();
 }
@@ -65,8 +66,8 @@ function paint() {
   $('#sa').textContent = a.total; $('#sb').textContent = b.total;
   const s = Math.ceil(S.t - 1e-6); $('#clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('#clock').classList.toggle('low', s <= 10);
   $('#status').textContent = S.mode === 'hand' ? 'Kéo quân để xếp. Đang kéo thanh chắn: nhấn R để xoay, hoặc chạm đúp vào thanh'
-    : S.mode === 'drive' && !S.run && !S.ended && S.t === DUR ? coarse ? 'Nhấn Bắt đầu, rồi lái bằng cần bên trái' : 'Nhấn Bắt đầu, rồi lái bằng WASD hoặc phím mũi tên. Space để gắp'
-    : S.ended ? 'Trận đấu kết thúc' : (S.mode === 'auto' ? 'Đội A · ' : '') + ra.status;
+    : S.mode === 'drive' && !S.run && !S.ended && S.t === DUR ? coarse ? 'Nhấn Bắt đầu, rồi lái bằng cần bên trái' : 'Nhấn Bắt đầu, rồi lái bằng WASD hoặc phím mũi tên. Robot tự hút bệnh nhân ở mũi'
+    : S.ended ? 'Trận đấu kết thúc' : S.mode === 'auto' ? `A (làm đủ): ${ra.status}  ·  B (bỏ mẫu): ${rb.status}` : ra.status;
   const cell = r => `<td class="${r.pts > 0 ? 'p' : r.pts < 0 ? 'm' : 'z'}">${r.pts > 0 ? '+' : r.pts < 0 ? '−' : ''}${Math.abs(r.pts)}</td>`;
   let g = 0, h = '';
   a.rows.forEach((r, i) => {
@@ -77,8 +78,8 @@ function paint() {
   if (S.mode === 'drive') cargo();
 }
 
-const DROPS = [['kit', 'Bộ y tế', '#f1ebdd;outline:1px solid #b9b2a0'], ['sample', 'Mẫu', '#16181c'], ['red', 'Ca đỏ', '#c4211f'], ['yellow', 'Ca vàng', '#e5c80f'], ['green', 'Ca xanh', '#2a8c35'], ['clampL', 'Thanh trái', '#16181c'], ['clampR', 'Thanh phải', '#16181c']];
-$('#cargo').innerHTML = `<button data-d="pick">Gắp quân gần nhất${coarse ? '' : ' (Space)'}</button>` + DROPS.map(([k, n, c], i) => `<button data-d="${k}"><s style="background:${c}"></s>${coarse ? '' : i + 1 + ' '}${n}<b></b></button>`).join('');
+const DROPS = [['kit', 'Cặp bộ y tế', '#f1ebdd;outline:1px solid #b9b2a0'], ['sample', 'Mẫu', '#16181c'], ['red', 'Ca đỏ', '#c4211f'], ['yellow', 'Ca vàng', '#e5c80f'], ['green', 'Ca xanh', '#2a8c35'], ['clampL', 'Thanh trái', '#16181c'], ['clampR', 'Thanh phải', '#16181c']];
+$('#cargo').innerHTML = `<button data-d="pick">Gắp mẫu bằng tay sau${coarse ? '' : ' (Space)'}</button>` + DROPS.map(([k, n, c], i) => `<button data-d="${k}"><s style="background:${c}"></s>${coarse ? '' : i + 1 + ' '}${n}<b></b></button>`).join('');
 const count = k => k.startsWith('clamp') ? (ra[k]?.holder === 'clamp' ? 1 : 0) : k === 'kit' || k === 'sample' ? ra.cargo(k).length : ra.cargo('patient', k).length;
 function cargo() {
   const ready = S.run && !ra.proc;
@@ -86,8 +87,8 @@ function cargo() {
 }
 function act(k) {
   if (S.mode !== 'drive' || !S.run) return;
-  if (k === 'pick') { if (!ra.proc && !ra.doPick()) toast('Chưa có quân nào trong tầm tay'); }
-  else if (!ra.proc && count(k) && !ra.doDrop(k)) toast('Không đủ chỗ trống để thả ở đây');
+  if (k === 'pick') { if (!ra.proc && !ra.doPick()) toast('Đưa vòng tròn phía sau robot vào đúng mẫu rồi gắp'); }
+  else if (!ra.proc && count(k) && !ra.doDrop(k)) toast('Thả thanh trái trước, vì nó chắn máng bộ y tế');
 }
 $('#cargo').onclick = e => { const b = e.target.closest('button'); if (b) act(b.dataset.d); };
 
@@ -102,6 +103,27 @@ $('#camBtn').onclick = () => { const o = $('#cams').classList.toggle('open'); $(
 $('.fault').onclick = e => { const f = e.target.dataset.f; if (f) { S.faults[f[0]] = Math.max(0, S.faults[f[0]] + (f[1] === '+' ? 1 : -1)); paint(); } };
 $('#cardX').onclick = () => { $('#card').hidden = true; };
 document.addEventListener('click', e => e.target.closest('button')?.blur()); // để Space không bấm nhầm nút
+
+// ---------- thử nhiều trận để so hai phương án
+let lab;
+$('#trial').onclick = async () => {
+  const b = $('#trial'), n = 100, res = [[], [], [], []]; b.disabled = true; if (S.run) play();
+  if (!lab) { const f = new Field('A', world.whiteboard); lab = new Robot(f, 'LAB', 0x888888); lab.headless = true; f.sync = () => {}; }
+  for (let i = 0; i < n; i++) {
+    const lay = R.makeLayout(S.cat);
+    for (const k of [0, 1, 2, 3]) { SPEC.k = k > 1 ? 2 : 1; SPEC.slow = k > 1 ? .9 : 1; res[k].push(simulate(lab, lay, k % 2 === 1)); }
+    SPEC.k = SPEC.slow = 1;
+    if (i % 2) { b.textContent = `Đang thử ${i + 1}/${n}`; await new Promise(r => setTimeout(r)); }
+  }
+  const st = (r, name) => { const p = r.map(x => x.pts).sort((a, b) => a - b), done = r.filter(x => x.done), avg = p.reduce((a, b) => a + b, 0) / n; return `<tr><td>${name}</td><td>${Math.round(avg)}</td><td>${p[10]}–${p[89]}</td><td>${Math.max(...p)}</td><td>${done.length}%</td></tr>`; };
+  $('#trialOut').innerHTML = `<table><thead><tr><th>${n} trận ${S.cat === 'senior' ? 'Senior' : 'Junior'}</th><th>TB</th><th>80% trận</th><th>Cao nhất</th><th>Kịp giờ</th></tr></thead><tbody><tr class="g"><td colspan="5">Robot đã tinh chỉnh</td></tr>${st(res[0], 'A: làm đủ')}${st(res[1], 'B: bỏ mẫu')}<tr class="g"><td colspan="5">Robot mới lắp (sai số gấp đôi, chậm 10%)</td></tr>${st(res[2], 'A: làm đủ')}${st(res[3], 'B: bỏ mẫu')}</tbody></table>`;
+  b.disabled = false; b.textContent = 'Thử lại 100 trận';
+};
+function simulate(r, layout, skip, dt = 1 / 30) {
+  r.field.setup(layout); r.reset(); r.noise = true; r.proc = r.plan(skip); let t = 0;
+  while (t < DUR && !r.done) { r.step(dt); t += dt; }
+  return { pts: R.score(r.field.items, S.cat, r.box(), 0).total, done: r.done, t, log: r.log };
+}
 
 // ---------- góc máy
 const CAMS = { main: ['Toàn cảnh', [11.5, 13, 23], [0, -.6, 1.5]], top: ['Từ trên', [0, 34, .01], [0, 0, 0]], a: ['Sân đội A', [0, 15.8, 20.2], [0, -.3, 7]], ref: ['Trọng tài', [13.5, 5.4, 9], [0, -.4, 4.4]], close: ['Cận cảnh', [6.2, 3.1, 14.6], [1.2, 0, 9.4]], follow: ['Theo robot', null] };
@@ -139,6 +161,9 @@ const labels = INFO.map(([n, x, y, txt]) => {
   b.onclick = () => { $('#card h3').textContent = n; $('#card p').textContent = txt; $('#card').hidden = false; };
   return { el: b, p: new THREE.Vector3((x - 571.5) / 100, .32, y / 100) };
 });
+const botLabel = document.createElement('button'); botLabel.textContent = 'Robot VEX IQ'; $('#labels').append(botLabel);
+botLabel.onclick = () => { $('#card h3').textContent = 'Robot VEX IQ, 1 Brain'; $('#card p').textContent = PORTS; $('#card').hidden = false; };
+const bot = { el: botLabel, p: new THREE.Vector3(), robot: true }; labels.push(bot);
 const dimGroup = new THREE.Group(); scene.add(dimGroup);
 {
   const mat = new THREE.MeshBasicMaterial({ color: 0xc4211f, depthTest: false, transparent: true }), box = (w, d, x, z, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .01, d), mat); m.position.set(x, y, z); m.renderOrder = 5; dimGroup.add(m); };
@@ -155,8 +180,9 @@ const dimGroup = new THREE.Group(); scene.add(dimGroup);
 }
 const tmp = new THREE.Vector3();
 function placeLabels() {
+  bot.p.set((ra.x - 571.5) / 100, 2.5, ra.y / 100);
   for (const l of labels) {
-    const show = l.dim ? S.dims : S.labels && S.cam !== 'follow'; tmp.copy(l.p).project(camera);
+    const show = l.dim ? S.dims : S.labels && S.cam !== 'follow' && !(l.robot && S.mode === 'hand'); tmp.copy(l.p).project(camera);
     const vis = show && tmp.z < 1 && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1; l.el.style.display = vis ? '' : 'none';
     if (vis) l.el.style.transform = `translate(${((tmp.x + 1) * innerWidth / 2).toFixed(1)}px,${((1 - tmp.y) * innerHeight / 2).toFixed(1)}px) translate(-50%,-50%)`;
   }
@@ -240,10 +266,10 @@ const input = () => ({ f: K('KeyW', 'ArrowUp') - K('KeyS', 'ArrowDown') || stick
 function tick(dt) {
   if (!S.run) return;
   S.t = Math.max(0, S.t - dt);
-  ra.step(dt, S.mode === 'drive' ? input() : null); rb.step(dt * (S.mode === 'drive' ? .8 : .94));
+  ra.step(dt, S.mode === 'drive' ? input() : null); rb.step(dt);
   fields.forEach(f => f.sync());
   if (S.t <= 0) finish('Hết 2 phút!');
-  else if (S.mode === 'auto' && ra.done && rb.done && !ra.proc && !rb.proc) finish('Hai đội xong sớm.');
+  else if (S.mode === 'auto' && ra.done && rb.done && !ra.proc && !rb.proc) finish('Hai robot chạy xong.');
 }
 let userQ = qs.has('q'), last = performance.now(), slow = 0, pt = 0; const look = new THREE.Vector3(), eye = new THREE.Vector3();
 function frame(now) {
@@ -270,4 +296,4 @@ addEventListener('resize', () => { world.shift = !$('#sheet').hidden && innerWid
 const boot = d => { if (d?.mode) S.mode = d.mode; if (d?.cat) S.cat = d.cat; reset(true); setCam('main', true); tog(); requestAnimationFrame(t => { last = t; frame(t); $('#loading').style.opacity = 0; setTimeout(() => $('#loading').remove(), 700); }); };
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ mode: S.mode, cat: S.cat }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
-if (qs.has('debug')) window.sim = { S, A, B, ra, rb, tick, setCam, play, reset, scores, world, setMode, act, keys, tog, frame };
+if (qs.has('debug')) window.sim = { SPEC, simulate, Field, Robot, R, S, A, B, ra, rb, tick, setCam, play, reset, scores, world, setMode, act, keys, tog, frame };

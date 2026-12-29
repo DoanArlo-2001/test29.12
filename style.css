@@ -90,3 +90,4 @@ footer{position:fixed;inset:auto 0 16px;display:flex;flex-direction:column;align
 }
 @media(pointer:fine){#stick{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#trial{width:100%;background:var(--ink);color:#fff;font-weight:600;margin:4px 0}#trial:hover{background:#3a3e45}#trialOut td:first-child{white-space:nowrap}

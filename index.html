@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sa bàn 3D Khẩn cấp Y tế</title>
-<meta name="claude:search" content="Mô phỏng 3D sa bàn Robotics for Good Youth Challenge 2026–2027, chủ đề Health Emergencies. Xem sân đúng kích thước, cho robot tự chạy, tự lái robot hoặc kéo quân bằng tay, và xem điểm Junior hay Senior tính trực tiếp. Bàn gỗ, mặt bảng trắng bóng trong nhà thi đấu. 3D robot competition field simulator.">
+<meta name="claude:search" content="Mô phỏng 3D sa bàn Robotics for Good Youth Challenge 2026–2027, chủ đề Health Emergencies. Xem sân đúng kích thước, cho robot VEX IQ tự chạy, tự lái robot hoặc kéo quân bằng tay, xem điểm Junior hay Senior tính trực tiếp và thử 100 trận để so hai phương án. Bàn gỗ, mặt bảng trắng bóng trong nhà thi đấu. 3D robot competition field simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -34,6 +34,9 @@
   <div class="head"><h2>Bảng điểm</h2><button id="sheetX" aria-label="Đóng bảng điểm">✕</button></div>
   <p class="note" id="sheetNote"></p>
   <table><thead><tr><th>Hạng mục</th><th>Điểm</th><th>A</th><th>B</th></tr></thead><tbody id="rows"></tbody></table>
+  <button id="trial">Thử 100 trận để so hai phương án</button>
+  <div id="trialOut"></div>
+  <p class="note">Robot có sai số thật: trượt bánh, lệch góc, đọc nhầm màu, gắp hụt. Tốc độ và cảm biến theo số liệu VEX. Tỉ lệ gắp hụt là giả định, cần đo lại trên robot của bạn.</p>
   <div class="fault"><span>Ghi lỗi −20 điểm</span>
     <span>A <button data-f="A-" aria-label="Bớt lỗi đội A">−</button><button data-f="A+" aria-label="Thêm lỗi đội A">+</button></span>
     <span>B <button data-f="B-" aria-label="Bớt lỗi đội B">−</button><button data-f="B+" aria-label="Thêm lỗi đội B">+</button></span></div>
