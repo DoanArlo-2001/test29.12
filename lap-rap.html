@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lắp robot VEX IQ</title>
+<meta name="claude:search" content="Hướng dẫn lắp robot VEX IQ bằng mô hình 3D, từng bước như sách lắp ghép. Xem linh kiện mới bay vào chỗ, xoay góc nhìn, đánh dấu bước đã xong, xem danh sách linh kiện và bảng đấu dây, ống khí. VEX IQ robot build instructions, 3D assembly manual.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="lap-rap.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Mô hình 3D của bước đang lắp"></canvas>
+<p id="loading">Đang dựng mô hình robot…</p>
+<header><h1>Lắp robot VEX IQ</h1><div class="tools"><button id="ghost" aria-pressed="true">Làm mờ phần đã lắp</button><button id="home">Góc nhìn đầu</button></div></header>
+<div id="tags"></div>
+<aside id="panel">
+  <div class="seg" id="tabs"><button data-t="step" aria-pressed="true">Các bước</button><button data-t="parts" aria-pressed="false">Linh kiện</button><button data-t="wire" aria-pressed="false">Đấu dây</button></div>
+  <div id="body"></div>
+</aside>
+<nav id="nav"><button id="prev">Bước trước</button><label><span id="count"></span><input id="seek" type="range" min="0" step="1" aria-label="Chọn bước"></label><button id="next">Bước tiếp</button></nav>
+<script type="module" src="js/lap-rap.js"></script>
+</body>
+</html>

@@ -4,11 +4,11 @@
 // Hệ trục robot: r = sang phải, f = về phía trước. Toạ độ THREE: x = r, z = −f.
 import * as THREE from 'three';
 import * as R from './rules.js';
-import { P, RED, DARK, GREY, mat, add, rbox, cyl, beam, motor, wheel, tyre, gear, brain, sensor, cable, wire, piston, tank, pump, solenoid, merge } from './vexparts.js';
+import { P, RED, DARK, GREY, mat, add, rbox, cyl, beam, motor, wheel, tyre, gear, brain, sensor, cable, wire, piston, tank, pump, solenoid, merge, post, corner, shaft, collar, custom } from './vexparts.js';
 
-const PI = Math.PI, HL = 120, HW = 90, ARM = 135, ARMF = -105, CLAW = -(105 + ARM), PITCH = 100, CLAMP = 106, BL = 140, WR = 200 / (2 * PI), TRACK = 76;
+const PI = Math.PI, HL = 120, HW = 93, ARM = 11 * 12.7, ARMF = -7.5 * 12.7, CLAW = ARMF - ARM, PITCH = 100, CLAMP = 106, BL = 140, WR = 200 / (2 * PI), TRACK = 82.6;
 const HOVER = 32, STOW = 105;                       // góc tay gắp: rà (khung cao hơn vách bàn) và gập trên thân
-const EYE = 84, G0 = 58, G1 = -10, LANE = 26, LF0 = -105, LGAP = 20.5, CAP = 5; // cảm biến màu, trục vách, miệng ngăn, ngăn chứa
+const EYE = 84, G0 = 58, G1 = -10, LANE = 26, LF0 = -105, LGAP = 20.5, CAP = 5, HOOK = 13; // cảm biến màu, trục vách, miệng ngăn, ngăn chứa
 export const LANES = ['red', 'yellow', 'green'];    // ngăn trái, giữa, phải
 const laneR = i => (i - 1) * LANE;
 export const START = { x: 985, y: 1041, th: PI / 2 };
@@ -25,19 +25,19 @@ export const SPEC = { // số có nguồn từ VEX KB, và các giả định (g
   intakeMiss: .04, clawMiss: .04,
 };
 export const PORTS = [
-  'Động cơ (8): 4 bánh xe, 1 intake, 1 vách phân loại, 1 tay gắp mẫu, 1 chia bộ y tế.',
-  'Van solenoid (2 van, 4 mạch khí): cửa ngăn đỏ; cửa ngăn vàng; cửa ngăn xanh + kẹp phải; nhả mẫu + kẹp trái. Hai việc chung một mạch không bao giờ diễn ra cùng lúc.',
+  'Động cơ (7): 4 bánh xe, 1 intake, 1 vách phân loại, 1 tay gắp mẫu.',
+  'Van solenoid (3 van, 6 mạch khí): cửa đỏ; cửa vàng; cửa xanh + nhả mẫu; đẩy bộ y tế; kẹp trái; kẹp phải. Cửa xanh chung mạch với nhả mẫu được, vì lúc nhả mẫu các ngăn còn trống.',
   'Cảm biến quang (2): đọc màu bệnh nhân, tìm mẫu.',
   'Tổng 12/12 cổng. Giữ hướng bằng cảm biến quán tính có sẵn trong Brain.'].join('\n');
 // nhãn cơ cấu: [tên, r, f, cao, mô tả]
 export const PARTS = [
-  ['Đế 4 động cơ', 78, -72, 34, 'Mỗi bánh một động cơ có encoder, truyền qua cặp bánh răng 36 răng 1:1.\nHai bánh thường phía trước, hai bánh omni phía sau để xoay nhẹ.\nBốn động cơ cho lực kéo và gia tốc tốt hơn hai động cơ, còn tốc độ tối đa vẫn khoảng 0,4 m/s.'],
+  ['Đế 4 động cơ', 78, -72, 34, 'Mỗi bánh một động cơ có encoder, truyền qua cặp bánh răng 24 răng 1:1.\nHai bánh thường phía trước, hai bánh omni phía sau để xoay nhẹ.\nBốn động cơ cho lực kéo và gia tốc tốt hơn hai động cơ, còn tốc độ tối đa vẫn khoảng 0,4 m/s.'],
   ['Intake', 0, 112, 34, 'Hai trục gắn lốp mềm quay ngược chiều nhau, ăn khớp bánh răng, dùng chung 1 động cơ.\nCuốn trụ đỏ, vàng, xanh Ø20 mm trượt đứng trên mặt sân vào trong robot.'],
   ['Cảm biến màu', 0, 84, 62, 'Cảm biến quang nhìn thẳng xuống, cách đỉnh trụ khoảng 2 cm.\nĐọc 5 lần rồi lấy màu chiếm đa số, sau đó ra lệnh cho vách phân loại.'],
   ['Vách phân loại', 0, 26, 40, 'Máng hai vách xoay quanh trục phía trước nhờ 1 động cơ, dừng ở 3 góc: −21°, 0°, +21°.\nMỗi góc nối thẳng vào một ngăn chứa.'],
   ['3 ngăn chứa', 0, -80, 34, 'Trái: đỏ. Giữa: vàng. Phải: xanh. Mỗi ngăn chứa 5 trụ, hở đáy.\nMuốn thả: lùi đuôi vào khu đích, piston nâng cửa sau, robot chạy tới, trụ đứng lại tại chỗ.\nCa vàng: cửa đóng lại sau 2 trụ để chia 2 – 2.'],
   ['Tay gắp + khung ôm', 0, -70, 190, 'Một động cơ qua cặp bánh răng 12:36 (khoẻ gấp 3, chậm còn 1/3) hạ và nâng khung 3 ngàm cách nhau 100 mm, đúng khoảng cách 3 ô của phòng xét nghiệm.\nẤn xuống thì đĩa mẫu tự bập vào ngàm đàn hồi.\nTới phòng xét nghiệm, hai vấu móc mép trước tấm gỗ, ba vành côn lọt vào ba lỗ, piston nhả cả 3 mẫu cùng lúc.'],
-  ['Chia 10 bộ y tế', -76, 9, 200, 'Hai cột × 5 khối nạp sẵn. Cánh gạt quay ¼ vòng thì nhả đúng 1 cặp.\nPCC trái 1 lần, bệnh viện 3 lần, PCC phải 1 lần: 2 – 6 – 2.'],
+  ['Chia 10 bộ y tế', -76, 9, 200, 'Hai cột × 5 khối nạp sẵn. Xi lanh đẩy ngang cặp dưới cùng ra máng, rụt về thì cặp sau rơi xuống.\nPCC trái 1 lần, bệnh viện 3 lần, PCC phải 1 lần: 2 – 6 – 2.'],
   ['Kẹp thanh chắn', 112, 43, 96, 'Mỗi bên hông 2 xi lanh khí nén giữ thanh chắn dựng đứng, nhấc khỏi sân 12 mm.\nTrái: thanh 250 mm. Phải: thanh 280 mm. Nhả từng bên khi robot đã tì vào vách.'],
   ['Brain', 28, 0, 134, PORTS],
 ];
@@ -48,7 +48,7 @@ const rear = deg => { const a = deg * PI / 180; return Math.atan2(Math.cos(a), M
 const rect = (x, y, th, r, f0, f1) => [[-r, f0], [r, f0], [-r, f1], [r, f1]].map(([a, f]) => [x + a * Math.cos(th) + f * Math.sin(th), y + a * Math.sin(th) - f * Math.cos(th)]);
 const loc = (x, y, th, px, py) => { const dx = px - x, dy = py - y, s = Math.sin(th), c = Math.cos(th); return [dx * c + dy * s, dx * s - dy * c]; };
 const within = (c, e = 1) => c.every(p => p[0] >= -e && p[0] <= R.W + e && p[1] >= 0 && p[1] <= R.L + e); // e: độ võng cho phép của chi tiết
-const underFrame = (l, m = 0) => (Math.abs(l[0]) < 160 + m && Math.abs(l[1] - CLAW) < 61 + m) || Math.hypot(Math.abs(l[0]) - 50, l[1] - CLAW - 74) < 34 + m;
+const underFrame = (l, m = 0) => (Math.abs(l[0]) < 160 + m && Math.abs(l[1] - CLAW) < 61 + m) || Math.hypot(Math.abs(l[0]) - HOOK, l[1] - CLAW - 74) < 34 + m;
 
 // ---------- bản đồ khu cách ly: ô lưới 9 mm, mỗi ô là một vị trí tâm mẫu có thể có
 const CELLS = []; for (let x = 30; x <= 250; x += 9) for (let y = 931; y <= 1152; y += 9) CELLS.push([x, y]);
@@ -68,94 +68,137 @@ function views() { // mọi cung quét hợp lệ, kèm ô nhìn thấy và ô b
 setTimeout(views, 1500); // tính sẵn khi rảnh
 
 export class Robot {
-  constructor(field, name, color) {
+  constructor(field, name, color, raw = false) { // raw: giữ rời từng linh kiện, dùng cho trang hướng dẫn lắp
     this.field = field; this.name = name; this.noise = true;
     this.g = new THREE.Group(); field.root.add(this.g);
-    this.build(color); this.reset(false);
+    this.build(color, raw); this.reset(false);
   }
-  build(team) {
-    const g = this.g, dk = DARK, gy = GREY, dyn = o => { o.userData.dyn = true; return o; };
-    // ---- 1. khung và đế 4 động cơ: mỗi bánh một động cơ nằm ngang, truyền qua cặp bánh răng 36 răng 1:1
+  build(team, raw) {
+    const g = this.g, dk = DARK, gy = GREY, dyn = o => { o.userData.dyn = true; return o; }, V = PI / 2; // thanh đứng/dọc: (0|V, V, V)
+    const h1 = 2.5 * P, h2 = 4.5 * P, F = -4.5 * P, B = 5.5 * P, DECK = 73.2; // tâm trục bánh, tâm trục motor, trục trước, trục sau, sàn máy
+    const step = n => { for (const p of [g, this.claw]) p?.children.forEach(o => { o.userData.step ??= n; }); };
+    const own = (n, ...o) => { const q = new THREE.Group(); g.add(q); q.add(...o); return custom(q, n); };
+    // ---- 1. hai khung hông. Mọi lỗ trục nằm đúng lưới 12,7 mm (tính cả nửa bước)
     for (const s of [-1, 1]) {
-      beam(g, 18, 1, team, s * 61.8, 31.8, 0, PI / 2, PI / 2); beam(g, 18, 1, dk, s * 89, 31.8, 0, PI / 2, PI / 2); beam(g, 16, 1, dk, s * 61.8, 57.2, 0, PI / 2, PI / 2);
-      for (const z of [-108, 0, 101.6]) beam(g, 3, 1, gy, s * 55.4, 44.5, z, 0, 0, PI / 2);
+      beam(g, 18, 1, team, s * 61.8, h1, 0, V, V); beam(g, 16, 1, dk, s * 61.8, h2, 0, V, V); beam(g, 13, 1, dk, s * 48, h1, P / 2, V, V);
+      beam(g, 3, 1, gy, s * 54.9, 3.5 * P, P / 2, 0, V, V); beam(g, 3, 1, gy, s * 68.2, 3.5 * P, -7.5 * P, 0, V, V);
+      for (const z of [-3.5 * P, 3.5 * P]) post(g, s * 54.9, h1, z, 7.2, 'x');
     }
+    step(1);
+    // ---- 2, 3. mỗi bánh một động cơ nằm ngang, bánh răng 24 : 24 (tỉ số 1 : 1)
     this.wheels = []; this.gears = [];
     for (const s of [-1, 1]) for (const f of [1, -1]) {
-      this.wheels.push(dyn(wheel(g, s * 76, 31.8, -f * 72, f < 0)));
-      motor(g, s * 58.4, 58, -f * 45, f > 0 ? 0 : PI, 0, f > 0 ? -s * PI / 2 : s * PI / 2);
-      this.gears.push(dyn(gear(g, s * 68.4, 31.8, -f * 72)), dyn(gear(g, s * 68.4, 58, -f * 45)));
+      const z = f > 0 ? F : B;
+      motor(g, s * 58.4, h2, z, f > 0 ? 0 : PI, 0, -s * V, 14); const b = dyn(gear(g, s * 68.4, h2, z, 24)); step(2);
+      const a = dyn(gear(g, s * 68.4, h1, z, 24)); shaft(g, s * 57, h1, z, 26); collar(g, s * 42.6, h1, z, 'x', 3); this.wheels.push(dyn(wheel(g, s * 82.6, h1, z, f < 0))); this.gears.push(a, b); step(3);
     }
-    for (const z of [-20, 24]) beam(g, 12, 2, gy, 0, 77, z); beam(g, 10, 1, dk, 0, 71, -99); beam(g, 13, 1, gy, 0, 57, 113.5, PI / 2);
-    for (const [x, z] of [[-6, -20], [62, -20], [-6, 24], [62, 24]]) add(g, cyl(3.2, 13, 14), mat.black, x, 86, z);
-    // ---- 2. intake: hai cột bánh mềm quay ngược chiều nhau
-    this.roll = [];
-    for (const s of [-1, 1]) {
-      const r = dyn(new THREE.Group()); r.position.set(s * 28.5, 0, -99); g.add(r); this.roll.push(r);
-      add(r, new THREE.BoxGeometry(3.2, 82, 3.2), mat.steel, 0, 43, 0); tyre(r, 0, 9.6, 0); tyre(r, 0, 23, 0); add(r, cyl(4.4, 4, 18), mat.black, 0, 33, 0);
-      const a = gear(r, 0, 79, 0, 36); a.rotation.z = PI / 2;
-      const q = dyn(new THREE.Group()); q.position.set(s * 6.35, 79, -86.6); g.add(q); gear(q, 0, 0, 0, 12).rotation.z = PI / 2; this.roll.push(q);
-      beam(g, 3, 2, team, s * 66, 16, -112, PI / 2, s > 0 ? .5 : PI - .5, 0, []); add(g, rbox(3, 24, 26, 1), mat.dark, s * 13.4, 15, -70);
-    }
-    motor(g, 28.5, 84, -99, PI, PI / 2, 0, 0); g.children.at(-1).rotation.set(PI, PI / 2, 0);
-    // ---- 3. cảm biến quang đọc màu từ trên xuống
-    this.eye = sensor(g, 0, 46, -EYE + 6, -PI / 2, 0);
-    // ---- 4. vách phân loại và 3 ngăn
-    const gate = this.gate = dyn(new THREE.Group()); gate.position.set(0, 0, -G0); g.add(gate);
-    for (const s of [-1, 1]) add(gate, rbox(2.4, 22, 64, .8), mat.orange, s * 12.6, 14, 34);
-    add(gate, rbox(27, 3, 24, 1), mat.orange, 0, 26.5, 10); add(gate, new THREE.BoxGeometry(3.2, 46, 3.2), mat.steel, 0, 50, 0); add(gate, cyl(4.4, 4, 18), mat.black, 0, 30.5, 0);
-    const gm = motor(g, 0, 73, -G0, PI, 0, 0, 0); gm.rotation.set(PI, -PI / 2, 0);
-    for (const x of [-39, -13, 13, 39]) add(g, rbox(2.4, 22, 104, .8), x < -13 || x > 13 ? mat.dark : mat.grey, x, 15.5, 64);
-    add(g, rbox(80, 2, 104, .8), mat.clear, 0, 28, 64);
+    // ---- 4. nối hai hông: ba thanh ngang trên lưng motor, một thanh trước, một thanh sau
+    for (const z of [-20, 24]) { beam(g, 12, 2, gy, 0, DECK, z); for (const s of [-1, 1]) post(g, s * 61.8, 66.7, z, 6.4); }
+    beam(g, 11, 1, dk, 0, DECK, -G0); for (const s of [-1, 1]) post(g, s * 61.8, 66.7, -G0, 6.4);
+    beam(g, 10, 1, dk, 0, 71, -99); for (const s of [-1, 1]) post(g, s * 60.5, 65.7, -97, 4.2);
+    beam(g, 13, 1, gy, 0, h2, 104.8, V); for (const s of [-1, 1]) corner(g, s * 61.8, 66.9, 101, 6.2, 6.6, 13);
+    step(4);
+    // ---- 5. vách phân loại
+    const gate = this.gate = dyn(new THREE.Group()); gate.position.set(0, 0, -G0); g.add(gate); const vane = new THREE.Group(); gate.add(vane); custom(vane, 'Vách phân loại hai cánh');
+    for (const s of [-1, 1]) add(vane, rbox(2.4, 22, 64, .8), mat.orange, s * 12.6, 14, 34);
+    add(vane, rbox(27, 3, 24, 1), mat.orange, 0, 26.5, 10); shaft(gate, 0, 61, 0, 68, 'y'); collar(gate, 0, 30.5, 0, 'y');
+    const gm = motor(g, 0, 93.6, -G0, PI, 0, 0, 0); gm.rotation.set(PI, -V, 0); for (const x of [-25.4, 6.4]) post(g, x, 85, -G0, 17);
+    for (const s of [-1, 1]) { own('Má dẫn trụ', add(g, rbox(3, 24, 18, 1), mat.dark, s * 13.4, 15, -67)); post(g, s * 14, 36, -67, 17); }
+    step(5);
+    // ---- 6. ba ngăn, treo dưới bụng hai motor sau
+    own('Bộ 3 ngăn: 4 vách + nắp trong', ...[-39, -13, 13, 39].map(x => add(g, rbox(2.4, 22, 104, .8), x < -13 || x > 13 ? mat.dark : mat.grey, x, 15.5, 64)), add(g, rbox(80, 2, 100, .8), mat.clear, 0, 28, 62));
+    for (const x of [-30, 30]) for (const z of [40, 74]) post(g, x, 36.7, z, 15.4);
+    step(6);
+    // ---- 7. cửa ngăn, mỗi cửa một xi lanh kéo lên
     const tint = [RED, 0xffcd00, 0x009639], lift = [];
     this.doors = [0, 1, 2].map(i => {
-      const d = dyn(new THREE.Group()); d.position.set(laneR(i), 0, 118); g.add(d); add(d, rbox(22, 22, 2.4, .8), new THREE.MeshStandardMaterial({ color: tint[i], roughness: .5 }), 0, 15.5, 0); add(d, rbox(8, 10, 5, 1), mat.dark, 0, 30, -4);
-      lift.push(piston(g, laneR(i), 76, 104, 0, 2 * P, -PI / 2)); return d;
-    }); this.lift = lift;
-    // ---- 5. tay gắp 1 động cơ, giảm tốc 12 : 36 răng (lực gấp 3). Hình bình hành nên khung luôn nằm ngang
-    motor(g, 33, 102, 87, 0, 0, -PI / 2, 14); g.children.at(-1).rotation.set(-PI / 2, 0, -PI / 2); this.armGear = [dyn(gear(g, 38, 102, 87, 12)), dyn(gear(g, 38, 84, -ARMF, 36))];
-    add(g, new THREE.BoxGeometry(104, 3.2, 3.2), mat.steel, 0, 84, -ARMF); add(g, new THREE.BoxGeometry(104, 3.2, 3.2), mat.steel, 0, 62, -ARMF); for (const s of [-1, 1]) beam(g, 5, 1, dk, s * 54.5, 78, -ARMF, 0, 0, PI / 2);
+      const d = dyn(new THREE.Group()); d.position.set(laneR(i), 0, 118); g.add(d); custom(d, 'Cửa ngăn'); add(d, rbox(22, 22, 2.4, .8), new THREE.MeshStandardMaterial({ color: tint[i], roughness: .5 }), 0, 15.5, 0); add(d, rbox(8, 21, 5, 1), mat.dark, 0, 35, 0);
+      lift.push(piston(g, laneR(i), 102, 117.6, PI, 2 * P, V)); post(g, laneR(i), 6 * P, 109.7, 3.6, 'z'); return d;
+    }); this.lift = lift; beam(g, 5, 1, gy, 0, 6 * P, 104.8, V); step(7);
+    // ---- 8. intake: hai cột lốp mềm quay ngược chiều nhờ bốn bánh răng 36-12-12-36 thẳng hàng
+    this.roll = []; const IX = 2.5 * P;
+    for (const s of [-1, 1]) {
+      const r = dyn(new THREE.Group()); r.position.set(s * IX, 0, -99); g.add(r); this.roll.push(r);
+      shaft(r, 0, 51, 0, 98, 'y'); tyre(r, 0, 9.6, 0); tyre(r, 0, 23, 0); collar(r, 0, 33, 0, 'y'); gear(r, 0, 79.8, 0, 36).rotation.z = V;
+      const q = dyn(new THREE.Group()); q.position.set(s * P / 2, 79.8, -99); g.add(q); gear(q, 0, 0, 0, 12).rotation.z = V; shaft(q, 0, 0, 0, 24, 'y'); this.roll.push(q);
+      post(g, s * 4.5 * P, 79.8, -99, 11);
+    }
+    beam(g, 10, 1, dk, 0, 88.6, -99); const im = motor(g, IX, 92.4, -99, PI, 0, 0, 0); im.rotation.set(PI, -V, 0); step(8);
+    // ---- 9. cảm biến quang đọc màu từ trên xuống, hai tay phễu
+    this.eye = sensor(g, 0, 46, -EYE, -V, 0); post(g, 0, 71, -90, 6);
+    for (const s of [-1, 1]) { beam(g, 3, 2, team, s * 73, 16, -112, V, s > 0 ? .5 : PI - .5, 0, []); corner(g, s * 68.5, 27, -110, 7, 10, 6); }
+    step(9);
+    // ---- 10. tay gắp: 1 động cơ, 12 : 36 răng (lực gấp 3), hình bình hành nên khung luôn nằm ngang
+    // hai chốt quay lệch chéo 2 bước để khi gập lên hai thanh không chập vào nhau
+    const pa = 7.5 * P, za = -ARMF, pb = 9.5 * P, zb = za - 2 * P;
+    for (const s of [-1, 1]) {
+      beam(g, 8, 1, dk, s * 55.2, 6 * P, za, 0, V, V); beam(g, 8, 1, dk, s * 68.4, 6 * P, za, 0, V, V); beam(g, 7, 1, gy, s > 0 ? 23.4 : -34.4, 7.5 * P, za, 0, V, V);
+      for (const x of [61.8, 74.8]) beam(g, 3, 1, gy, s * x, pb, za - P, V, V, 0); shaft(g, s * 60, pb, zb, 38); collar(g, s * 79.8, pb, zb, 'x', 3); collar(g, s * 73.4, pa, za, 'x', 3);
+    }
+    step(9.5);
+    shaft(g, 48, pa, za, 52); shaft(g, -57, pa, za, 32);
+    motor(g, 20, pa, zb, 0, 0, -V, 22); this.armGear = [dyn(gear(g, 38, pa, zb, 12)), dyn(gear(g, 38, pa, za, 36))];
     this.bars = [];
-    for (const x of [-46, 46]) for (const [h, c] of [[62, team], [84, dk]]) { const b = dyn(new THREE.Group()); b.position.set(x, h, -ARMF); g.add(b); beam(b, 12, 1, c, 0, 0, ARM / 2, PI / 2, PI / 2); add(b, cyl(4.4, 10, 18), mat.black, 0, 0, 0, 0, 0, PI / 2); add(b, cyl(4.4, 10, 18), mat.black, 0, 0, ARM, 0, 0, PI / 2); this.bars.push(b); }
+    for (const x of [-46, 46]) for (const [h, z, c] of [[pa, za, team], [pb, zb, dk]]) { const b = dyn(new THREE.Group()); b.position.set(x, h, z); g.add(b); beam(b, 12, 1, c, 0, 0, ARM / 2, V, V, 0, []); this.bars.push(b); }
+    step(10);
+    // ---- 11. khung 3 ngàm: tấm giữa và hai tấm ngoài, chừa khe cho tay gắp chui qua khi gập
     const c = this.claw = dyn(new THREE.Group()); g.add(c);
-    beam(c, 20, 2, gy, 0, 50, 0); for (const x of [-46, 46]) beam(c, 3, 1, team, x + Math.sign(x) * 6.4, 63, 0, 0, 0, PI / 2);
+    beam(c, 6, 2, gy, 0, 47.4, 0); for (const x of [-1, 1]) {
+      beam(c, 6, 2, gy, x * 88.9, 47.4, 0); for (const q of [39.6, 52.4]) beam(c, 6, 1, team, x * q, 7 * P, 0, 0, V, V); for (const q of [33.2, 58.8]) beam(c, 3, 1, gy, x * q, pb, -P, V, V, 0);
+      shaft(c, x * 46, pa, 0, 26); shaft(c, x * 46, pb, -2 * P, 38); collar(c, x * 57.2, pa, 0, 'x', 3); collar(c, x * 63.6, pb, -2 * P, 'x', 3);
+    }
+    beam(c, 10, 1, team, 0, 130.3, 0);
     this.clips = [];
     for (const k of [-1, 0, 1]) { // ngàm đàn hồi: vành côn hở và 2 càng trước, sau
-      const m = new THREE.Group(); m.position.x = k * PITCH; c.add(m);
+      const m = new THREE.Group(); m.position.x = k * PITCH; c.add(m); custom(m, 'Vành ôm mẫu Ø58');
       add(m, new THREE.CylinderGeometry(29.2, 28.5, 16, 48, 1, true, .55, PI - 1.1), mat.ring, 0, 9, 0); add(m, new THREE.CylinderGeometry(29.2, 28.5, 16, 48, 1, true, PI + .55, PI - 1.1), mat.ring, 0, 9, 0);
-      for (const s of [-1, 1]) { const f = dyn(new THREE.Group()); f.position.set(k * PITCH, 44, s * 27); c.add(f); beam(f, 3, 1, dk, 0, -21, 0, 0, PI / 2, PI / 2, [2]); add(f, rbox(18, 5, 5, 1), mat.flap, 0, -41, -s * .6); f.s = s; this.clips.push(f); }
-      for (const s of [-1, 1]) add(m, rbox(3, 30, 10, 1), mat.grey, s * 27.6, 31, 0);
+      for (const s of [-1, 1]) { corner(c, k * PITCH, 46.5, s * 18.5, 10, 7, 12); const f = dyn(new THREE.Group()); f.position.set(k * PITCH, 44, s * 27); c.add(f); beam(f, 3, 1, dk, 0, -21, 0, 0, V, V, [2]); custom(add(f, rbox(18, 5, 5, 1), mat.flap, 0, -41, -s * .6), 'Đệm cao su'); f.s = s; this.clips.push(f); }
+      for (const s of [-1, 1]) add(m, rbox(3, 30, 10, 1), mat.grey, s * 27.6 - k * (s * k > 0 ? 3 : 0), 29.5, 0);
     }
-    for (const x of [-50, 50]) { beam(c, 6, 1, team, x, 57, -40, 0, PI / 2); beam(c, 4, 1, gy, x, 30, -76, 0, PI / 2, PI / 2, [3]); add(c, rbox(12, 4, 9, 1), mat.flap, x, 4.5, -79); } // vấu ôm mép tấm
-    this.clawPush = piston(c, 40, 60, 6, PI / 2, 2 * P); this.eye2 = sensor(c, 0, 62, 0, -PI / 2, 0);
-    // ---- 6. băng đạn bộ y tế
-    for (const z of [-35.5, -9.3, 17]) add(g, rbox(27, 134, 1.8, .7), mat.clear, -76, 161, z);
-    add(g, rbox(2, 134, 54, .8), mat.clear, -61.5, 161, -9.3); add(g, rbox(29, 3, 56, 1), mat.dark, -76, 92.5, -9.3); for (const z of [-38, 20]) beam(g, 11, 1, dk, -66, 160, z + (z < 0 ? -2 : 1), 0, PI / 2, PI / 2);
-    this.paddle = dyn(new THREE.Group()); this.paddle.position.set(-55, 103, -9.3); g.add(this.paddle);
-    for (let i = 0; i < 4; i++) { const a = i * PI / 2; add(this.paddle, rbox(3, 15, 48, 1), mat.orange, Math.sin(a) * 7, Math.cos(a) * 7, 0, 0, 0, -a); }
-    motor(g, -55, 103, -44, PI / 2, 0, PI, 12);
-    this.ramp = dyn(new THREE.Group()); this.ramp.position.set(-91, 91, -9.3); g.add(this.ramp); add(this.ramp, rbox(2.5, 82, 56, 1), mat.clear, 0, 41, 0);
-    // ---- 7. kẹp thanh chắn
+    step(11);
+    // ---- 12. vấu ôm mép phòng xét nghiệm, xi lanh nhả mẫu, cảm biến tìm mẫu
+    for (const x of [-HOOK, HOOK]) { beam(c, 6, 1, team, x, 53.9, -40, 0, V); beam(c, 4, 1, gy, x, 31, -76, 0, V, V, [3]); custom(add(c, rbox(12, 4, 9, 1), mat.flap, x, 8, -79), 'Đệm cao su'); }
+    this.clawPush = piston(c, 5, 57, 19, V, 2 * P); this.eye2 = sensor(c, 0, 23.4, 0, -V, 0); step(12);
+    // ---- 13. băng đạn bộ y tế, kê cao để hai xi lanh kẹp chui phía dưới
+    const U = 9.2; beam(g, 9, 1, dk, -68.6, 97, P, 0, V); for (const z of [-20, 24]) post(g, -68.6, 85.1, z, 17.4);
+    const box = [-35.5, -9.3, 17].map(z => add(g, rbox(27, 134, 1.8, .7), mat.clear, -76, 161 + U, z)); box.push(add(g, rbox(2, 112, 54, .8), mat.clear, -61.5, 181.4, -9.3), add(g, rbox(29, 3, 56, 1), mat.dark, -76, 92.5 + U, -9.3)); own('Băng đạn 2 cột (nhựa trong)', ...box);
+    for (const z of [-40, 21.4]) { beam(g, 10, 1, dk, -66, 164.2, z, 0, V, V, [0, 4, 9]); if (z > 0) corner(g, -66, 104.5, z + 7.4, 9, 8, 8); }
+    step(13);
+    // ---- 14. xi lanh đẩy cặp bộ y tế dưới cùng; mui phía sau đỡ chồng phía trên khi đang đẩy
+    this.push = dyn(new THREE.Group()); this.push.position.set(0, 0, -9.3); g.add(this.push); const hood = new THREE.Group(); this.push.add(hood); custom(hood, 'Mặt đẩy có mui'); add(hood, rbox(2.5, 18, 48, .8), mat.orange, -60, 113.6, 0); add(hood, rbox(27, 2, 48, .8), mat.orange, -47.5, 122.2, 0);
+    this.kitPush = piston(g, -24.2, 112, -9.3, -V, 2 * P, PI); post(g, -8, 91, -13, 28.6);
+    this.ramp = dyn(new THREE.Group()); this.ramp.position.set(-91, 91 + U, -9.3); g.add(this.ramp); custom(this.ramp, 'Cửa hông bộ y tế'); add(this.ramp, rbox(2.5, 82, 56, 1), mat.clear, 0, 41, 0); step(14);
+    // ---- 15. kẹp thanh chắn: xi lanh kéo càng vào, thanh tì lên hai cọc chặn
     this.jaws = [-1, 1].map(s => {
-      const zs = [-46, 46], j = zs.map(z => piston(g, s * 57, 80, z, -s * PI / 2, 2 * P));
-      const pad = zs.map(z => { const h = dyn(new THREE.Group()); g.add(h); h.position.set(0, 0, z); beam(h, 3, 1, gy, s * 119, 70, 0, 0, 0, PI / 2, []); add(h, rbox(24, 4, 12, 1.5), mat.grey, s * 105, 85, 0); add(h, rbox(2, 16, 12, .8), mat.flap, s * 115, 62, 0); add(g, rbox(3, 26, 14, 1), mat.flap, s * 93.5, 52, z); return h; });
+      const zs = [-3.5 * P, 3.5 * P], j = zs.map(z => piston(g, s * 57, 80, z, -s * V, 2 * P)); zs.forEach(z => post(g, s * 61.8, 68.5, z, 10));
+      const pad = zs.map(z => { const h = dyn(new THREE.Group()); g.add(h); h.position.set(0, 0, z); beam(h, 3, 1, gy, s * 119, 70, 0, 0, 0, V, []); custom(add(h, rbox(24, 4, 12, 1.5), mat.grey, s * 105, 85, 0), 'Càng nối xi lanh'); custom(add(h, rbox(2, 16, 12, .8), mat.flap, s * 115, 62, 0), 'Đệm cao su'); return h; });
+      post(g, s * 79.5, h2, P / 2, 29, 'x'); post(g, s * 88.3, h2, 104.8, 11, 'x'); for (const [y, z] of [[h2, P / 2], [h2, 104.8]]) custom(add(g, rbox(1.6, 14, 14, .6), mat.flap, s * 94.8, y, z), 'Đệm cao su');
       return e => { j.forEach(f => f(e)); pad.forEach(h => { h.position.x = s * e * 16; }); };
-    });
-    // ---- Brain, khí nén, dây
-    this.brain = brain(g, 28, 90, 1, 0); const pt = this.brain.port;
-    tank(g, 64, 90, -68); pump(g, 68, 72, 78); solenoid(g, -66, 90, 47); solenoid(g, -66, 121, 47);
-    // dây điện: 1–6 ở cạnh trước (−Z), 7–12 ở cạnh sau
-    wire(g, pt(1), [[-14, 108, -56], [-8, 80, -86], [-6, 70, -99]]); wire(g, pt(2), [[4, 126, -56], [-2, 126, -64]]); wire(g, pt(3), [[20, 126, -66], [34, 138, -92]]); wire(g, pt(4), [[38, 96, -54], [40, 74, -44]]); wire(g, pt(5), [[48, 100, -52], [54, 76, -30]]); wire(g, pt(6), [[60, 104, -50], [40, 74, -10]]);
-    wire(g, pt(7), [[-16, 110, 60], [-40, 104, 52]]); wire(g, pt(8), [[-8, 128, 62], [-42, 136, 52]]); wire(g, pt(9), [[18, 118, 62], [-10, 116, 80]]); wire(g, pt(10), [[34, 96, 58], [30, 74, 46]]); wire(g, pt(11), [[50, 98, 54], [40, 74, 30]]); wire(g, pt(12), [[66, 134, 62], [56, 160, 72], [50, 150, 98]]);
-    // ống khí 4 mm
-    const tb = pts => cable(g, pts, mat.tube, 1.9);
-    tb([[64, 189, -68], [40, 206, -40], [10, 176, 10], [-40, 172, 40], [-56, 156, 41]]); tb([[68, 106, 60], [84, 130, 20], [84, 160, -40], [44, 178, -63]]); tb([[-76, 124, 36], [-84, 134, 66], [-52, 112, 92], [-26, 92, 95]]); tb([[-58, 124, 36], [-42, 128, 84], [-10, 98, 100], [0, 92, 95]]); tb([[-76, 155, 36], [-52, 172, 70], [6, 146, 100], [26, 94, 95]]); tb([[-58, 155, 36], [-40, 130, 26], [-44, 98, 40], [-50, 91, 46]]); tb([[-68, 155, 44], [-50, 160, 84], [-30, 120, 110], [-26, 98, 114]]);
-    this.led = mat.led.clone(); this.lamp = dyn(new THREE.Group()); g.add(this.lamp); this.lamp.position.set(-10, 129, 28);
+    }); step(15);
+    // ---- 16. khí nén
+    tank(g, 68, 77, -71); post(g, 62, 70.2, -80, 13); pump(g, 83.9, 65, 86); solenoid(g, -65, 92.2, -78); solenoid(g, -65, 145.6, -78); for (const x of [-19, 19]) for (const z of [-97, -59]) post(g, -65 + x, 132.9, z, 25.4); solenoid(g, -16.6, 93.4, 28); for (const x of [-30, -4]) post(g, x, 84.8, 24, 16.6); step(16);
+    // ---- 17. ống khí 4 mm (vẽ một ống cho mỗi xi lanh)
+    const tb = pts => custom(cable(g, pts, mat.tube, 1.9), 'Ống khí 4 mm');
+    tb([[68, 176, -71], [30, 186, -84], [-20, 196, -90], [-54, 178, -84]]); tb([[84, 99, 60], [99, 134, 20], [94, 160, -40], [68, 168, -54]]); tb([[-54, 177, -78], [-34, 172, -30], [-24, 146, 6], [-18, 125, 22]]);
+    tb([[-28, 125, 26], [-46, 150, 40], [-60, 142, 100], [-26, 124, 131]]); tb([[-8, 125, 26], [-20, 156, 60], [-36, 142, 112], [0, 124, 131]]); tb([[-58, 177, -88], [-30, 176, -40], [6, 160, 30], [14, 142, 104], [26, 124, 131]]); tb([[-62, 177, -84], [-40, 186, -30], [-32, 190, 40], [-8, 203, 78]]);
+    tb([[-78, 124, -84], [-60, 118, -52], [-30, 100, -40], [-36, 97, -20]]); tb([[-70, 124, -84], [-52, 110, -54], [-40, 94, -45]]); tb([[-56, 124, -88], [-20, 100, -76], [18, 96, -52], [36, 94, -45]]); step(17);
+    // ---- 18. Brain xoay dọc để 12 cổng quay ra hai bên
+    for (const x of [34, 72]) for (const z of [-20, 24]) post(g, x, 86.2, z, 19.4);
+    this.brain = brain(g, 57.6, 93, 1, -V); const pt = this.brain.port; this.ports = Array.from({ length: 12 }, (_, i) => pt(i + 1)); step(18);
+    // ---- 19. dây. T: năm cổng sát băng đạn trở vào; N: phía bên phải. Xếp từ trước ra sau
+    const W = (n, ...pts) => wire(g, pt(n), pts), T = [7, 8, 9, 10, 11, 12], N = [1, 2, 3, 4, 5, 6]; for (const q of [T, N]) if (pt(q[0])[0].z > pt(q[5])[0].z) q.reverse();
+    this.wiring = { van2: T[0], vach: T[1], van3: T[2], van1: T[3], tay: T[4], mau2: T[5], intake: N[0], truocPhai: N[1], mau: N[2], truocTrai: N[3], sauPhai: N[4], sauTrai: N[5] };
+    W(T[0], [8, 142, -40], [-20, 160, -58], [-46, 166, -56], [-52, 158, -55]); W(T[1], [8, 140, -28], [2, 148, -40], [-8, 143, -56]); W(T[2], [10, 134, -10], [-6, 142, -30], [-36, 122, -46], [-48, 106, -55]); W(T[3], [10, 134, 6], [2, 136, 2], [-10, 112, 5]); W(T[4], [8, 138, 24], [2, 132, 44], [-8, 119, 60]); W(T[5], [10, 146, 38], [16, 176, 50], [14, 188, 52], [6, 166, 54]);
+    W(N[0], [106, 120, -40], [92, 142, -56], [48, 150, -80], [28, 142, -94]); W(N[1], [106, 106, -26], [90, 88, -28], [46, 72, -30], [36, 69, -36]); W(N[2], [106, 106, -14], [88, 86, -4], [30, 74, -40], [6, 62, -70]); W(N[3], [106, 104, 2], [88, 84, 2], [10, 80, 2], [-28, 69, -30]); W(N[4], [106, 104, 20], [90, 86, 24], [48, 80, 40], [36, 69, 46]); W(N[5], [106, 104, 34], [90, 88, 40], [10, 80, 42], [-28, 69, 46]);
+    step(19);
+    this.led = mat.led.clone(); this.lamp = dyn(new THREE.Group()); g.add(this.lamp);
+    if (!raw) {
     // các chi tiết nằm trên sàn phân loại, ẩn được để nhìn xuống vách và 3 ngăn
     g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), keep = new Set([...this.roll, ...this.doors]);
     const all = g.children.slice(), high = o => !keep.has(o) && new THREE.Box3().setFromObject(o).applyMatrix4(inv).min.y > 26.9 || o === gm || o === c || this.bars.includes(o), up = all.filter(high), lo = all.filter(o => !up.includes(o));
     const nest = L => { const out = []; L.forEach(o => o.traverse(q => q !== o && !o.userData.dyn && q.userData.dyn && out.push(q))); return out; }, extra = nest(up), upDyn = up.filter(o => o.userData.dyn);
     this.upper = [...merge(g, up), ...upDyn, ...extra]; merge(g, lo); for (const o of all.filter(o => o.userData.dyn && !(o === c))) merge(o); merge(c); this.clips.forEach(f => merge(f)); extra.forEach(o => { if (!o.isMesh) merge(o); });
+    }
     this.aim = new THREE.Group(); this.aim.visible = false; g.add(this.aim);
     const am = new THREE.MeshBasicMaterial({ color: 0xe0202c, transparent: true, opacity: .85, depthWrite: false });
     for (const [x, z, r] of [[0, -132, 11], ...[-1, 0, 1].map(k => [k * PITCH, -CLAW, 29])]) { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 2.6, 44), am); m.rotation.x = -PI / 2; m.position.set(x, 4, z); this.aim.add(m); }
@@ -179,7 +222,7 @@ export class Robot {
   local(x, y) { return loc(this.x, this.y, this.th, x, y); }
   get inside() { return [...this.way, ...this.lane.flat()]; }
   cargo(type, color) { return type === 'kit' ? this.kits : type === 'sample' ? this.held.filter(Boolean) : color ? this.lane[LANES.indexOf(color)] : this.inside; }
-  kitPos(i) { return [-76, (i % 2 ? -4 : 22), 94.5 + (i >> 1) * 20.4]; }
+  kitPos(i) { return [-76, (i % 2 ? -4 : 22), 103.7 + (i >> 1) * 20.4]; }
 
   pose() {
     const hold = (it, r, f, h, rot = this.th) => { [it.x, it.y] = this.world(r, f); it.h = h; it.rot = rot; };
@@ -195,7 +238,7 @@ export class Robot {
     this.doors.forEach((d, i) => { d.position.y = this.door[i] * 24; this.lift[i](1 - this.door[i]); });
     this.bars.forEach(b => { b.rotation.x = -this.armA; }); this.armGear[1].rotation.x = -this.armA; this.armGear[0].rotation.x = this.armA * 3 + .26; this.claw.position.set(0, th, -tf);
     this.clips.forEach(f => { f.rotation.x = -f.s * this.open * .22; }); this.clawPush(this.open);
-    this.jaws.forEach((j, i) => j(this.jaw[i])); this.ramp.rotation.z = this.ramp_ * 2.62; this.paddle.rotation.z = this.padA;
+    this.jaws.forEach((j, i) => j(this.jaw[i])); this.ramp.rotation.z = this.ramp_ * 2.62; this.push.position.x = -25.4 * this.padA; this.kitPush(this.padA);
     const n = c => this.lane[LANES.indexOf(c)].length + ''; this.brain.draw(this.name, [['Ca đỏ', n('red'), '#d22630'], ['Ca vàng', n('yellow'), '#ffcd00'], ['Ca xanh', n('green'), '#009639'], ['Bộ y tế', this.kits.length + '', '#8b9092']]);
     this.led.emissive.setHex({ red: 0xff2a20, yellow: 0xffd21a, green: 0x2dff5a }[this.last] || 0xbfd8ff);
   }
@@ -292,11 +335,11 @@ export class Robot {
     for (const p of out) { [p.x, p.y] = this.world(p.lr + (this.noise ? N(1.2) : 0), p.lf); p.holder = null; p.under = this; p.skip = 1e9; this.field.clamp(p); this.field.settle(p); }
     this.shut.push({ i, left: out.length * LGAP + 6 });
   }
-  *kick() { // cánh gạt quay ¼ vòng, nhả 1 cặp bộ y tế xuống máng bên trái
+  *kick() { // xi lanh đẩy ngang, nhả 1 cặp bộ y tế xuống máng bên trái
     if (!this.kits.length) return; if (!this.ramp_) yield* this.anim('ramp_', 1, .25);
     const two = this.kits.splice(0, 2); let n = two.length;
     two.forEach((k, i) => { k.holder = 'move'; const e = this.world(-136 + (this.noise ? N(4) : 0), (i ? -4 : 22) + (this.noise ? N(1.5) : 0)), rot = this.th + (this.noise ? N(.1) : 0); this.fly(k, () => [...e, 0, rot], .34, 6, () => { k.holder = null; k.x = e[0]; k.y = e[1]; this.field.clamp(k); this.field.settle(k); n--; }); });
-    yield* this.anim('padA', this.padA + PI / 2, .28); while (n) yield;
+    yield* this.anim('padA', 1, .22); while (n) yield; yield* this.anim('padA', 0, .2);
   }
   *unclamp(key) {
     const b = this[key], i = key === 'clampL' ? 0 : 1; if (!b) return;

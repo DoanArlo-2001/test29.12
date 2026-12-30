@@ -16,6 +16,10 @@ rồi mở `http://localhost:8000`.
 
 `cam-bien.html` mô phỏng 6 thiết bị thế hệ 2: công tắc va chạm, LED cảm ứng, quang học, khoảng cách, thị giác AI và quán tính trong Brain. Tầm đo và sai số lấy từ VEX Knowledge Base, tên lệnh Python đối chiếu với `api.vex.com/iq2/llms.txt`. Đây không phải trang chính thức của VEX.
 
+## Hướng dẫn lắp
+
+`lap-rap.html` dạy lắp robot theo 22 bước bằng chính mô hình 3D của sa bàn: linh kiện mới bay vào chỗ, có danh sách linh kiện, chi tiết tự làm, bảng cổng và mạch khí. Thiết kế chưa được lắp thử bằng đồ thật.
+
 ## Ba chế độ của sa bàn
 
 - **Tự chạy**: hai robot VEX IQ giống nhau tự làm trọn bài trong 2 phút, mỗi robot có sai số ngẫu nhiên riêng.
@@ -34,8 +38,8 @@ Xuất phát với đủ 10 bộ y tế và 2 thanh chắn trên robot, nằm tr
 | Intake hai trục | 1 động cơ |
 | Vách phân loại vào 3 ngăn, theo cảm biến màu | 1 động cơ |
 | Tay gắp mang khung 3 ngàm, ôm phòng xét nghiệm | 1 động cơ + khí nén nhả mẫu |
-| Chia 10 bộ y tế theo cặp | 1 động cơ |
-| Kẹp 2 thanh chắn, cửa 3 ngăn | khí nén, 2 van (4 mạch) |
+| Đẩy 10 bộ y tế theo cặp | 1 xi lanh khí nén |
+| Kẹp 2 thanh chắn, cửa 3 ngăn | khí nén, 3 van (6 mạch) |
 
 Thêm 2 cảm biến quang là đủ 12/12 cổng của một Brain.
 
@@ -48,6 +52,7 @@ Mọi thông số nằm ở `SPEC` trong `js/robot.js`. Tốc độ motor, chu v
 - `js/robot.js`: robot VEX IQ, thông số, chương trình tự động (`plan`)
 - `js/vexparts.js`: linh kiện VEX IQ (thanh dầm, bánh răng, bánh xe, motor, khí nén) dựng theo số đo VEX công bố
 - `cam-bien.html`, `cam-bien.css`, `js/cam-bien/`: trang bàn thử cảm biến; `devices.js` cũng dùng cho robot
+- `lap-rap.html`, `lap-rap.css`, `js/lap-rap.js`: hướng dẫn lắp; số bước của từng linh kiện gắn trong `build()` của `js/robot.js`
 - `js/world.js`, `js/textures.js`: ánh sáng, bàn, vật liệu, hậu kỳ
 - `js/main.js`: trận đấu, giao diện, góc máy
 - `vendor/three`: three.js r180 (giấy phép MIT)
