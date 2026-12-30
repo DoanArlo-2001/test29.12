@@ -8,7 +8,7 @@ const cache = {};
 export const mat = {
   grey: std(0xa9adb1, .5), dark: std(0x3a3d42, .55), black: std(0x17181a, .7), white: std(0xeceef0, .4), green: std(0x3f9c3a, .5),
   steel: std(0xc9ccd0, .3, .9), rubber: std(0x121213, .9), clear: new THREE.MeshPhysicalMaterial({ color: 0xdfeaf0, roughness: .12, transparent: true, opacity: .38 }),
-  tube: std(0x2a78c8, .4), led: new THREE.MeshStandardMaterial({ color: 0x223322, emissive: 0x3dff6a, emissiveIntensity: 1.8 }), flap: std(0x2f7f3a, .8), orange: std(0xe0701c, .55),
+  tube: std(0x2a78c8, .4), led: new THREE.MeshStandardMaterial({ color: 0x223322, emissive: 0x3dff6a, emissiveIntensity: 1.8 }), flap: std(0x2f7f3a, .8), ring: new THREE.MeshStandardMaterial({ color: 0xd8dbde, roughness: .45, side: 2 }), orange: std(0xe0701c, .55),
 };
 export function add(p, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; p.add(o); return o;
@@ -48,6 +48,12 @@ export function wheel(p, x, y, z, omni) {
     for (let i = 0; i < 8; i++) { const a = i * PI / 4; add(g, cyl(2.4, 18, 10), mat.black, 0, Math.cos(a) * 14, Math.sin(a) * 14, 0, 0, PI / 2); }
   }
   add(g, new THREE.BoxGeometry(26, 3.6, 3.6), mat.steel); return g;
+}
+export function gear(p, x, y, z, r, m) { // bánh răng, trục nằm ngang theo X
+  const g = new THREE.Group(); g.position.set(x, y, z); p.add(g);
+  add(g, cyl(r - 1.6, 5, 40), m, 0, 0, 0, 0, 0, PI / 2);
+  for (let i = 0; i < 24; i++) { const a = i * PI / 12; add(g, new THREE.BoxGeometry(4.6, 3.4, 2.6), m, 0, Math.cos(a) * r, Math.sin(a) * r, a); }
+  return g;
 }
 export function brain(p, x, y, z, ry, name) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; p.add(g);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { Field } from './field.js';
-import { Robot, PORTS, SPEC } from './robot.js';
+import { Robot, PARTS, PORTS, SPEC } from './robot.js';
 import * as R from './rules.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -31,8 +31,8 @@ function play() {
   if (S.ended) { reset(true); return; }
   S.run = !S.run;
   if (S.run && S.t === DUR && !ra.proc) {
-    ra.proc = S.mode === 'drive' ? ra.manualStart() : ra.plan(false);
-    rb.proc = rb.plan(true); if (S.mode === 'drive') setCam('follow');
+    ra.proc = S.mode === 'drive' ? ra.manualStart() : ra.plan();
+    rb.proc = rb.plan(); if (S.mode === 'drive') setCam('follow');
   }
   ui();
 }
@@ -67,7 +67,7 @@ function paint() {
   const s = Math.ceil(S.t - 1e-6); $('#clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; $('#clock').classList.toggle('low', s <= 10);
   $('#status').textContent = S.mode === 'hand' ? 'Kéo quân để xếp. Đang kéo thanh chắn: nhấn R để xoay, hoặc chạm đúp vào thanh'
     : S.mode === 'drive' && !S.run && !S.ended && S.t === DUR ? coarse ? 'Nhấn Bắt đầu, rồi lái bằng cần bên trái' : 'Nhấn Bắt đầu, rồi lái bằng WASD hoặc phím mũi tên. Robot tự hút bệnh nhân ở mũi'
-    : S.ended ? 'Trận đấu kết thúc' : S.mode === 'auto' ? `A (làm đủ): ${ra.status}  ·  B (bỏ mẫu): ${rb.status}` : ra.status;
+    : S.ended ? 'Trận đấu kết thúc' : S.mode === 'auto' ? `Đội A: ${ra.status}${S.run ? `  ·  Ngăn đỏ ${ra.lane[0].length}, vàng ${ra.lane[1].length}, xanh ${ra.lane[2].length}` : ''}` : ra.status;
   const cell = r => `<td class="${r.pts > 0 ? 'p' : r.pts < 0 ? 'm' : 'z'}">${r.pts > 0 ? '+' : r.pts < 0 ? '−' : ''}${Math.abs(r.pts)}</td>`;
   let g = 0, h = '';
   a.rows.forEach((r, i) => {
@@ -78,8 +78,8 @@ function paint() {
   if (S.mode === 'drive') cargo();
 }
 
-const DROPS = [['kit', 'Cặp bộ y tế', '#f1ebdd;outline:1px solid #b9b2a0'], ['sample', 'Mẫu', '#16181c'], ['red', 'Ca đỏ', '#c4211f'], ['yellow', 'Ca vàng', '#e5c80f'], ['green', 'Ca xanh', '#2a8c35'], ['clampL', 'Thanh trái', '#16181c'], ['clampR', 'Thanh phải', '#16181c']];
-$('#cargo').innerHTML = `<button data-d="pick">Gắp mẫu bằng tay sau${coarse ? '' : ' (Space)'}</button>` + DROPS.map(([k, n, c], i) => `<button data-d="${k}"><s style="background:${c}"></s>${coarse ? '' : i + 1 + ' '}${n}<b></b></button>`).join('');
+const DROPS = [['kit', 'Cặp bộ y tế', '#f1ebdd;outline:1px solid #b9b2a0'], ['sample', 'Nhả mẫu', '#16181c'], ['red', 'Ca đỏ', '#c4211f'], ['yellow', 'Ca vàng', '#e5c80f'], ['green', 'Ca xanh', '#2a8c35'], ['clampL', 'Thanh trái', '#16181c'], ['clampR', 'Thanh phải', '#16181c']];
+$('#cargo').innerHTML = `<button data-d="pick">Hạ tay gắp mẫu${coarse ? '' : ' (Space)'}</button>` + DROPS.map(([k, n, c], i) => `<button data-d="${k}"><s style="background:${c}"></s>${coarse ? '' : i + 1 + ' '}${n}<b></b></button>`).join('');
 const count = k => k.startsWith('clamp') ? (ra[k]?.holder === 'clamp' ? 1 : 0) : k === 'kit' || k === 'sample' ? ra.cargo(k).length : ra.cargo('patient', k).length;
 function cargo() {
   const ready = S.run && !ra.proc;
@@ -87,12 +87,12 @@ function cargo() {
 }
 function act(k) {
   if (S.mode !== 'drive' || !S.run) return;
-  if (k === 'pick') { if (!ra.proc && !ra.doPick()) toast('Đưa vòng tròn phía sau robot vào đúng mẫu rồi gắp'); }
+  if (k === 'pick') { if (!ra.proc && !ra.doPick()) toast('Lùi cho một trong ba vòng tròn đỏ phía sau trùng với mẫu rồi gắp'); }
   else if (!ra.proc && count(k) && !ra.doDrop(k)) toast('Thả thanh trái trước, vì nó chắn máng bộ y tế');
 }
 $('#cargo').onclick = e => { const b = e.target.closest('button'); if (b) act(b.dataset.d); };
 
-const setMode = m => { S.mode = m; sheet(m !== 'drive' && !$('#sheet').hidden); $('#card').hidden = true; if (S.cam === 'follow') setCam('main'); reset(); };
+const setMode = m => { S.mode = m; sheet(m !== 'drive' && !$('#sheet').hidden); $('#card').hidden = true; if (S.cam === 'follow' || (S.cam === 'bot' && m === 'hand')) setCam('main'); reset(); };
 $('#mode').onclick = e => { const v = e.target.dataset.v; if (v && v !== S.mode) setMode(v); };
 $('#cat').onclick = e => { const v = e.target.dataset.v; if (v && v !== S.cat) { S.cat = v; reset(true); } };
 $('#speed').onclick = e => { const v = +e.target.dataset.v; if (v) { S.speed = v; ui(); } };
@@ -107,44 +107,49 @@ document.addEventListener('click', e => e.target.closest('button')?.blur()); // 
 // ---------- thử nhiều trận để so hai phương án
 let lab;
 $('#trial').onclick = async () => {
-  const b = $('#trial'), n = 100, res = [[], [], [], []]; b.disabled = true; if (S.run) play();
+  const b = $('#trial'), n = 100, res = [[], []]; b.disabled = true; if (S.run) play();
   if (!lab) { const f = new Field('A', world.whiteboard); lab = new Robot(f, 'LAB', 0x888888); lab.headless = true; f.sync = () => {}; }
   for (let i = 0; i < n; i++) {
     const lay = R.makeLayout(S.cat);
-    for (const k of [0, 1, 2, 3]) { SPEC.k = k > 1 ? 2 : 1; SPEC.slow = k > 1 ? .9 : 1; res[k].push(simulate(lab, lay, k % 2 === 1)); }
+    for (const k of [0, 1]) { SPEC.k = k + 1; SPEC.slow = k ? .9 : 1; res[k].push(simulate(lab, lay)); }
     SPEC.k = SPEC.slow = 1;
     if (i % 2) { b.textContent = `Đang thử ${i + 1}/${n}`; await new Promise(r => setTimeout(r)); }
   }
-  const st = (r, name) => { const p = r.map(x => x.pts).sort((a, b) => a - b), done = r.filter(x => x.done), avg = p.reduce((a, b) => a + b, 0) / n; return `<tr><td>${name}</td><td>${Math.round(avg)}</td><td>${p[10]}–${p[89]}</td><td>${Math.max(...p)}</td><td>${done.length}%</td></tr>`; };
-  $('#trialOut').innerHTML = `<table><thead><tr><th>${n} trận ${S.cat === 'senior' ? 'Senior' : 'Junior'}</th><th>TB</th><th>80% trận</th><th>Cao nhất</th><th>Kịp giờ</th></tr></thead><tbody><tr class="g"><td colspan="5">Robot đã tinh chỉnh</td></tr>${st(res[0], 'A: làm đủ')}${st(res[1], 'B: bỏ mẫu')}<tr class="g"><td colspan="5">Robot mới lắp (sai số gấp đôi, chậm 10%)</td></tr>${st(res[2], 'A: làm đủ')}${st(res[3], 'B: bỏ mẫu')}</tbody></table>`;
+  const st = (r, name) => { const p = r.map(x => x.pts).sort((a, b) => a - b), pc = f => Math.round(r.filter(f).length * 100 / n) + '%', avg = p.reduce((a, b) => a + b, 0) / n; return `<tr><td>${name}</td><td>${Math.round(avg)}</td><td>${p[10]}–${p[89]}</td><td>${pc(x => x.pts >= R.MAX_SCORE)}</td><td>${pc(x => x.done)}</td></tr>`; };
+  $('#trialOut').innerHTML = `<table><thead><tr><th>${n} trận ${S.cat === 'senior' ? 'Senior' : 'Junior'}</th><th>TB</th><th>80% trận</th><th>Đạt 250</th><th>Kịp giờ</th></tr></thead><tbody>${st(res[0], 'Đã tinh chỉnh')}${st(res[1], 'Mới lắp')}</tbody></table>`;
   b.disabled = false; b.textContent = 'Thử lại 100 trận';
 };
-function simulate(r, layout, skip, dt = 1 / 30) {
-  r.field.setup(layout); r.reset(); r.noise = true; r.proc = r.plan(skip); let t = 0;
+function simulate(r, layout, dt = 1 / 30) {
+  r.field.setup(layout); r.reset(); r.noise = true; r.proc = r.plan(); let t = 0;
   while (t < DUR && !r.done) { r.step(dt); t += dt; }
   return { pts: R.score(r.field.items, S.cat, r.box(), 0).total, done: r.done, t, log: r.log };
 }
 
 // ---------- góc máy
-const CAMS = { main: ['Toàn cảnh', [11.5, 13, 23], [0, -.6, 1.5]], top: ['Từ trên', [0, 34, .01], [0, 0, 0]], a: ['Sân đội A', [0, 15.8, 20.2], [0, -.3, 7]], ref: ['Trọng tài', [13.5, 5.4, 9], [0, -.4, 4.4]], close: ['Cận cảnh', [6.2, 3.1, 14.6], [1.2, 0, 9.4]], follow: ['Theo robot', null] };
-$('#cams').innerHTML = Object.entries(CAMS).map(([k, c]) => `<button data-c="${k}">${c[0]}</button>`).join('') + '<hr><button data-t="labels">Tên khu vực</button><button data-t="dims">Kích thước</button><button data-t="q"></button>';
-let fly = null;
+const CAMS = { main: ['Toàn cảnh', [11.5, 13, 23], [0, -.6, 1.5]], top: ['Từ trên', [0, 34, .01], [0, 0, 0]], a: ['Sân đội A', [0, 15.8, 20.2], [0, -.3, 7]], ref: ['Trọng tài', [13.5, 5.4, 9], [0, -.4, 4.4]], close: ['Cận cảnh', [6.2, 3.1, 14.6], [1.2, 0, 9.4]], follow: ['Theo robot', null], bot: ['Cơ cấu robot', null] };
+$('#cams').innerHTML = Object.entries(CAMS).map(([k, c]) => `<button data-c="${k}">${c[0]}</button>`).join('') + '<hr><button data-t="labels">Tên khu vực</button><button data-t="dims">Kích thước</button><button data-t="xray">Nhìn xuyên</button><button data-t="q"></button>';
+let fly = null, botAt = null; const minD = controls.minDistance;
 const v3 = a => new THREE.Vector3(...a);
 function setCam(k, instant) {
   S.cam = k; $$('#cams [data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === k));
-  controls.enabled = k !== 'follow'; if (k === 'follow') { fly = null; return; }
+  controls.enabled = k !== 'follow'; controls.minDistance = k === 'bot' ? 2.5 : minD; if (k === 'follow') { fly = null; return; }
+  if (k === 'bot') { // bay tới gần robot đội A, sau đó camera đi theo robot và vẫn xoay được
+    const s = Math.sin(ra.th), c = Math.cos(ra.th), at = (r, f, h) => new THREE.Vector3((ra.x + r * c + f * s - 571.5) / 100, h, (ra.y + r * s - f * c) / 100), z = camera.aspect < 1 ? 1.75 : 1;
+    fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: at(-300 * z, 330 * z, 4.1 * z), t1: at(0, 0, .75), t: 0 }; botAt = [ra.x, ra.y]; return;
+  }
   const [, p, t] = k === 'main' && camera.aspect < .8 ? [0, [0, 24, 27], [0, 0, 1]] : CAMS[k], to = v3(t), pos = v3(p);
   const need = k === 'top' ? .62 : 1.45, f = Math.max(world.shift && k === 'main' ? 1.16 : 1, need / camera.aspect); pos.sub(to).multiplyScalar(Math.min(f, 1.9)).add(to);
   if (instant || matchMedia('(prefers-reduced-motion:reduce)').matches) { camera.position.copy(pos); controls.target.copy(to); controls.update(); fly = null; }
   else fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: to, t: 0 };
 }
-const tog = () => { $('[data-t=labels]').classList.toggle('on', S.labels); $('[data-t=dims]').classList.toggle('on', S.dims); $('[data-t=q]').textContent = 'Đồ hoạ: ' + ['nhẹ', 'vừa', 'cao'][world.level]; dimGroup.visible = S.dims; };
+const tog = () => { $('[data-t=labels]').classList.toggle('on', S.labels); $('[data-t=dims]').classList.toggle('on', S.dims); $('[data-t=q]').textContent = 'Đồ hoạ: ' + ['nhẹ', 'vừa', 'cao'][world.level]; dimGroup.visible = S.dims; $('[data-t=xray]').classList.toggle('on', !!S.xray); robots.forEach(r => r.xray(S.xray)); };
 $('#cams').onclick = e => {
   const { c, t } = e.target.dataset; if (c) { setCam(c); $('#cams').classList.remove('open'); $('#camBtn').setAttribute('aria-expanded', false); }
   if (t === 'q') { userQ = true; world.setLevel((world.level + 1) % 3); } else if (t) S[t] = !S[t];
+  if (t === 'xray' && S.xray) { setCam('bot'); const k = camera.aspect < 1 ? 1.5 : 1; fly.p1.copy(fly.t1).add(tmp.set(-Math.sin(ra.th) * .9 * k, 5 * k, Math.cos(ra.th) * .9 * k)); }
   if (t) tog();
 };
-controls.addEventListener('start', () => { fly = null; if (S.cam !== 'follow') { S.cam = ''; $$('#cams [data-c]').forEach(b => b.classList.remove('on')); } });
+controls.addEventListener('start', () => { fly = null; if (S.cam !== 'follow' && S.cam !== 'bot') { S.cam = ''; $$('#cams [data-c]').forEach(b => b.classList.remove('on')); } });
 
 // ---------- nhãn khu vực và kích thước (toạ độ sân A)
 const INFO = [
@@ -162,8 +167,13 @@ const labels = INFO.map(([n, x, y, txt]) => {
   return { el: b, p: new THREE.Vector3((x - 571.5) / 100, .32, y / 100) };
 });
 const botLabel = document.createElement('button'); botLabel.textContent = 'Robot VEX IQ'; $('#labels').append(botLabel);
-botLabel.onclick = () => { $('#card h3').textContent = 'Robot VEX IQ, 1 Brain'; $('#card p').textContent = PORTS; $('#card').hidden = false; };
+botLabel.onclick = () => setCam('bot');
 const bot = { el: botLabel, p: new THREE.Vector3(), robot: true }; labels.push(bot);
+const parts = PARTS.map(([n, r, f, h, txt]) => {
+  const b = document.createElement('button'); b.textContent = n; b.className = 'part'; $('#labels').append(b);
+  b.onclick = () => { $('#card h3').textContent = n; $('#card p').textContent = txt; $('#card').hidden = false; };
+  const l = { el: b, p: new THREE.Vector3(), part: [r, f, h] }; labels.push(l); return l;
+});
 const dimGroup = new THREE.Group(); scene.add(dimGroup);
 {
   const mat = new THREE.MeshBasicMaterial({ color: 0xc4211f, depthTest: false, transparent: true }), box = (w, d, x, z, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .01, d), mat); m.position.set(x, y, z); m.renderOrder = 5; dimGroup.add(m); };
@@ -181,8 +191,10 @@ const dimGroup = new THREE.Group(); scene.add(dimGroup);
 const tmp = new THREE.Vector3();
 function placeLabels() {
   bot.p.set((ra.x - 571.5) / 100, 2.5, ra.y / 100);
+  const s = Math.sin(ra.th), c = Math.cos(ra.th), bw = S.cam === 'bot' && !fly && S.mode !== 'hand';
+  for (const { p, part: [r, f, h] } of bw ? parts : []) p.set((ra.x + r * c + f * s - 571.5) / 100, h / 100, (ra.y + r * s - f * c) / 100);
   for (const l of labels) {
-    const show = l.dim ? S.dims : S.labels && S.cam !== 'follow' && !(l.robot && S.mode === 'hand'); tmp.copy(l.p).project(camera);
+    const show = l.part ? bw && S.labels && !S.xray : bw ? false : l.dim ? S.dims : S.labels && S.cam !== 'follow' && !(l.robot && S.mode === 'hand'); tmp.copy(l.p).project(camera);
     const vis = show && tmp.z < 1 && Math.abs(tmp.x) < 1.1 && Math.abs(tmp.y) < 1.1; l.el.style.display = vis ? '' : 'none';
     if (vis) l.el.style.transform = `translate(${((tmp.x + 1) * innerWidth / 2).toFixed(1)}px,${((1 - tmp.y) * innerHeight / 2).toFixed(1)}px) translate(-50%,-50%)`;
   }
@@ -283,6 +295,7 @@ function frame(now) {
     camera.position.lerp(eye, k); controls.target.lerp(look, k * 1.3 > 1 ? 1 : k * 1.3); camera.lookAt(controls.target);
   } else {
     if (fly) { fly.t = Math.min(1, fly.t + real / 1.1); const e = 1 - (1 - fly.t) ** 3; camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e); if (fly.t >= 1) fly = null; }
+    if (S.cam === 'bot') { const dx = (ra.x - botAt[0]) / 100, dz = (ra.y - botAt[1]) / 100; botAt = [ra.x, ra.y]; for (const q of fly ? [fly.p1, fly.t1] : [camera.position, controls.target]) { q.x += dx; q.z += dz; } }
     controls.update();
   }
   if (now - pt > 120) { pt = now; paint(); }
@@ -290,7 +303,7 @@ function frame(now) {
   if (!userQ && document.visibilityState === 'visible') { slow = real > .042 ? slow + 1 : Math.max(0, slow - 1); if (slow > 45 && world.level > 0) { world.setLevel(world.level - 1); tog(); slow = 0; } }
   requestAnimationFrame(frame);
 }
-addEventListener('resize', () => { world.shift = !$('#sheet').hidden && innerWidth > 1000 ? 125 : 0; world.shiftY = S.mode === 'drive' && innerWidth < 821 ? .16 : 0; world.resize(); if (S.cam && S.cam !== 'follow') setCam(S.cam, true); });
+addEventListener('resize', () => { world.shift = !$('#sheet').hidden && innerWidth > 1000 ? 125 : 0; world.shiftY = S.mode === 'drive' && innerWidth < 821 ? .16 : 0; world.resize(); if (S.cam && S.cam !== 'follow' && S.cam !== 'bot') setCam(S.cam, true); });
 
 // giữ hạng đấu và chế độ khi trang được cập nhật
 const boot = d => { if (d?.mode) S.mode = d.mode; if (d?.cat) S.cat = d.cat; reset(true); setCam('main', true); tog(); requestAnimationFrame(t => { last = t; frame(t); $('#loading').style.opacity = 0; setTimeout(() => $('#loading').remove(), 700); }); };

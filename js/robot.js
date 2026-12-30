@@ -1,29 +1,54 @@
-// Robot VEX IQ 1 Brain: đế 2 bánh thường + 2 bánh omni, intake 2 trục, mâm xoay 12 ngăn sát mặt sân,
-// băng đạn bộ y tế nhả từng cặp, 2 kẹp khí nén giữ thanh chắn, tay sau 4 thanh gắp mẫu.
+// Robot VEX IQ 1 Brain, theo thiết kế của đội:
+//  1. đế 4 động cơ   2. intake cuốn trụ   3. cảm biến màu   4. vách phân loại 1 động cơ → 3 ngăn chứa
+//  5. tay gắp 1 động cơ mang khung 3 ngàm, ôm phòng xét nghiệm   6. băng đạn chia 10 bộ y tế   7. hai kẹp thanh chắn
 // Hệ trục robot: r = sang phải, f = về phía trước. Toạ độ THREE: x = r, z = −f.
 import * as THREE from 'three';
 import * as R from './rules.js';
-import { P, mat, add, rbox, cyl, beam, motor, wheel, brain, sensor, cable, piston } from './vexparts.js';
+import { P, mat, add, rbox, cyl, beam, motor, wheel, gear, brain, sensor, cable, piston } from './vexparts.js';
 
-const PI = Math.PI, HL = 120, HW = 90, CAR = 10, CR = 53.5, ARM = 135, ARMF = -105, CLAW = -(105 + ARM), CLAMP = 106, WR = 200 / (2 * PI), TRACK = 78;
-export const START = { x: 756, y: 1041, th: 0 };
-export const SPEC = { // con số có nguồn từ VEX KB, và các giả định (ghi rõ trong giao diện)
+const PI = Math.PI, HL = 120, HW = 90, ARM = 135, ARMF = -105, CLAW = -(105 + ARM), PITCH = 100, CLAMP = 106, BL = 140, WR = 200 / (2 * PI), TRACK = 76;
+const HOVER = 32, STOW = 105;                       // góc tay gắp: rà (khung cao hơn vách bàn) và gập trên thân
+const EYE = 84, G0 = 58, G1 = -10, LANE = 26, LF0 = -105, LGAP = 20.5, CAP = 5; // cảm biến màu, trục vách, miệng ngăn, ngăn chứa
+export const LANES = ['red', 'yellow', 'green'];    // ngăn trái, giữa, phải
+const laneR = i => (i - 1) * LANE;
+export const START = { x: 985, y: 1041, th: PI / 2 };
+export const SPEC = { // số có nguồn từ VEX KB, và các giả định (ghi rõ trong giao diện)
   k: 1,           // hệ số sai số: 1 = đã tinh chỉnh, 2 = mới lắp
   slow: 1,        // hệ số tốc độ
-  vmax: 330,      // mm/s; lý thuyết 120 vòng/phút × 200 mm = 400 mm/s không tải, lấy ~83 % khi có tải
+  vmax: 340,      // mm/s; lý thuyết 120 vòng/phút × 200 mm = 400 mm/s không tải, lấy 85 % vì có 4 động cơ
   sweep: 230,     // mm/s khi hút bệnh nhân
   wmax: 2.6,      // rad/s
-  turnErr: .55 * PI / 180, drift: .08 * PI / 180, distErr: .007, lineErr: 2.5, seeErr: 2.4,
+  turnErr: .55 * PI / 180, drift: .08 * PI / 180, distErr: .007, seeErr: 2.4,
   colorMiss: .03, // xác suất đọc sai một lần, đọc 5 lần lấy đa số
-  intakeMiss: .015, clawMiss: .04,
+  intakeMiss: .04, clawMiss: .04,
 };
-export const PORTS = 'Motor (6): bánh trái, bánh phải, intake, mâm xoay, nhả bộ y tế, tay gắp mẫu.\nVan solenoid (2): kẹp trái + kẹp phải; đẩy trụ + ngàm gắp mẫu.\nCảm biến quang (3): đọc màu ở mâm xoay, dò vạch đen, tìm mẫu trên tay sau.\nCảm biến khoảng cách (1): đo tới vách.\nTổng 12/12 cổng. Giữ hướng bằng cảm biến quán tính có sẵn trong Brain.';
-const OFF = b => (280 - b.len) / 2; // thanh ngắn kẹp lệch về trước để hai đầu thanh cùng chạm vách
+export const PORTS = [
+  'Động cơ (8): 4 bánh xe, 1 intake, 1 vách phân loại, 1 tay gắp mẫu, 1 chia bộ y tế.',
+  'Van solenoid (2 van, 4 mạch khí): cửa ngăn đỏ; cửa ngăn vàng; cửa ngăn xanh + kẹp phải; nhả mẫu + kẹp trái. Hai việc chung một mạch không bao giờ diễn ra cùng lúc.',
+  'Cảm biến quang (2): đọc màu bệnh nhân, tìm mẫu.',
+  'Tổng 12/12 cổng. Giữ hướng bằng cảm biến quán tính có sẵn trong Brain.'].join('\n');
+// nhãn cơ cấu: [tên, r, f, cao, mô tả]
+export const PARTS = [
+  ['Đế 4 động cơ', 78, -72, 34, 'Mỗi bánh một động cơ có encoder, truyền qua cặp bánh răng 36 răng 1:1.\nHai bánh thường phía trước, hai bánh omni phía sau để xoay nhẹ.\nBốn động cơ cho lực kéo và gia tốc tốt hơn hai động cơ, còn tốc độ tối đa vẫn khoảng 0,4 m/s.'],
+  ['Intake', 0, 112, 34, 'Hai trục cánh mềm quay ngược chiều nhau, dùng chung 1 động cơ.\nCuốn trụ đỏ, vàng, xanh Ø20 mm trượt đứng trên mặt sân vào trong robot.'],
+  ['Cảm biến màu', 0, 84, 62, 'Cảm biến quang nhìn thẳng xuống, cách đỉnh trụ khoảng 2 cm.\nĐọc 5 lần rồi lấy màu chiếm đa số, sau đó ra lệnh cho vách phân loại.'],
+  ['Vách phân loại', 0, 26, 40, 'Máng hai vách xoay quanh trục phía trước nhờ 1 động cơ, dừng ở 3 góc: −21°, 0°, +21°.\nMỗi góc nối thẳng vào một ngăn chứa.'],
+  ['3 ngăn chứa', 0, -80, 34, 'Trái: đỏ. Giữa: vàng. Phải: xanh. Mỗi ngăn chứa 5 trụ, hở đáy.\nMuốn thả: lùi đuôi vào khu đích, piston nâng cửa sau, robot chạy tới, trụ đứng lại tại chỗ.\nCa vàng: cửa đóng lại sau 2 trụ để chia 2 – 2.'],
+  ['Tay gắp + khung ôm', 0, -70, 190, 'Một động cơ hạ và nâng khung 3 ngàm cách nhau 100 mm, đúng khoảng cách 3 ô của phòng xét nghiệm.\nẤn xuống thì đĩa mẫu tự bập vào ngàm đàn hồi.\nTới phòng xét nghiệm, hai vấu móc mép trước tấm gỗ, ba vành côn lọt vào ba lỗ, piston nhả cả 3 mẫu cùng lúc.'],
+  ['Chia 10 bộ y tế', -76, 9, 200, 'Hai cột × 5 khối nạp sẵn. Cánh gạt quay ¼ vòng thì nhả đúng 1 cặp.\nPCC trái 1 lần, bệnh viện 3 lần, PCC phải 1 lần: 2 – 6 – 2.'],
+  ['Kẹp thanh chắn', 112, 43, 96, 'Mỗi bên hông 2 xi lanh khí nén giữ thanh chắn dựng đứng, nhấc khỏi sân 12 mm.\nTrái: thanh 250 mm. Phải: thanh 280 mm. Nhả từng bên khi robot đã tì vào vách.'],
+  ['Brain', 28, 0, 134, PORTS],
+];
 const ease = t => t * t * (3 - 2 * t), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const N = s => s * SPEC.k * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * PI * Math.random());
-// Các cung quét khu cách ly [x, y, góc đầu, góc cuối]; đã kiểm bằng lưới 6 mm là phủ hết mọi vị trí mẫu
-const ARCS = [[280, 890, 2, 90], [320, 860, 10, 80], [250, 920, 26, 72], [350, 830, 16, 74], [390, 815, 20, 60], [160, 905, 58, 100], [440, 815, 20, 48], [310, 905, 0, 84], [150, 920, 62, 72], [210, 830, 42, 100], [150, 860, 62, 100]];
-const rear = deg => { const a = deg * PI / 180; return Math.atan2(Math.cos(a), Math.sin(a)); }; // hướng mũi robot để đuôi chỉ theo góc deg
+const OFF = b => (280 - b.len) / 2; // thanh ngắn kẹp lệch về trước để hai đầu thanh cùng chạm vách
+// Cung quét khu cách ly [x, y, góc đầu, góc cuối]: tìm bằng máy sao cho thân robot chỉ đi vào chỗ đã rà là trống, phủ 99 % vị trí mẫu
+const ARCS = [[380, 850, 18, 48], [440, 880, 10, 36], [320, 850, 18, 62], [280, 850, 26, 38], [310, 870, 38, 48], [340, 860, 16, 70], [250, 870, 12, 94], [220, 900, 62, 92], [180, 860, 56, 74], [200, 850, 32, 92], [200, 930, 32, 90], [190, 950, 40, 58], [250, 950, 16, 48], [180, 950, 56, 72]];
+const rear = deg => { const a = deg * PI / 180; return Math.atan2(Math.cos(a), Math.sin(a)); }; // hướng mũi để đuôi chỉ theo góc deg (0 = trái, 90 = xuống)
+const rect = (x, y, th, r, f0, f1) => [[-r, f0], [r, f0], [-r, f1], [r, f1]].map(([a, f]) => [x + a * Math.cos(th) + f * Math.sin(th), y + a * Math.sin(th) - f * Math.cos(th)]);
+const loc = (x, y, th, px, py) => { const dx = px - x, dy = py - y, s = Math.sin(th), c = Math.cos(th); return [dx * c + dy * s, dx * s - dy * c]; };
+const within = c => c.every(p => p[0] >= -1 && p[0] <= R.W + 1 && p[1] >= 0 && p[1] <= R.L + 1);
+const underFrame = (l, m = 0) => (Math.abs(l[0]) < 160 + m && Math.abs(l[1] - CLAW) < 61 + m) || Math.hypot(Math.abs(l[0]) - 50, l[1] - CLAW - 74) < 34 + m;
 
 export class Robot {
   constructor(field, name, color) {
@@ -31,328 +56,388 @@ export class Robot {
     this.g = new THREE.Group(); field.root.add(this.g);
     this.build(color); this.reset(false);
   }
-  build(color) {
-    const g = this.g, team = color;
-    // ---- khung đế: hai dầm dọc kép và dầm ngang
-    for (const s of [-1, 1]) { beam(g, 18, 2, team, s * 62, 58, 0, PI / 2, PI / 2); beam(g, 18, 1, 0x3a3d42, s * 87, 32, 0, PI / 2, PI / 2); }
-    for (const z of [-100, 82, 108]) beam(g, 12, 2, 0xa9adb1, 0, 74, z);
-    beam(g, 14, 1, team, 0, 46, 113, PI / 2);
-    this.wheels = [];
-    for (const s of [-1, 1]) { this.wheels.push(wheel(g, s * 76, 31.8, 84, false), wheel(g, s * 76, 31.8, -72, true)); motor(g, s * 34, 52, 88, 0, 0, -s * PI / 2); }
-    // ---- mâm xoay 12 ngăn, sát mặt sân, hở đáy
-    const car = this.car = new THREE.Group(); car.position.set(0, 0, -CAR); g.add(car);
-    add(car, cyl(37, 26, 48), mat.grey, 0, 16, 0); add(car, cyl(66, 3, 60), mat.clear, 0, 31, 0); add(car, cyl(20, 6), mat.dark, 0, 34, 0);
-    for (let i = 0; i < 12; i++) { const a = (i + .5) * PI / 6; add(car, rbox(2.6, 25, 27, .8), i % 3 ? mat.dark : mat.orange, Math.sin(a) * 52, 16.5, -Math.cos(a) * 52, 0, -a); }
-    const wall = new THREE.CylinderGeometry(69, 69, 22, 60, 1, true, PI + .42, 2 * PI - .84); add(g, wall, new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: .6, side: 2 }), 0, 15, -CAR);
-    motor(g, 0, 56, 6, PI);
-    this.push = piston(g, 0, 40, -CAR + 4, 0, 4 * P);
-    // ---- intake: hai trục đứng gắn cánh cuốn, có máng loe
+  build(team) {
+    const g = this.g, dk = 0x3a3d42, gy = 0xa9adb1;
+    // ---- 1. khung và đế 4 động cơ
+    for (const s of [-1, 1]) {
+      beam(g, 18, 1, team, s * 63, 31.8, 0, PI / 2, PI / 2); beam(g, 18, 1, dk, s * 88.5, 31.8, 0, PI / 2, PI / 2);
+      beam(g, 18, 1, team, s * 63, 62, 0, PI / 2, PI / 2);
+      for (const z of [-108, 0, 108]) beam(g, 3, 1, gy, s * 63, 47, z, PI / 2, 0, PI / 2);
+    }
+    this.wheels = []; this.gears = [];
+    for (const s of [-1, 1]) for (const f of [1, -1]) {
+      this.wheels.push(wheel(g, s * 76, 31.8, -f * 72, f < 0));
+      motor(g, s * 45, 58, -f * 45, 0, 0, -s * PI / 2);
+      this.gears.push(gear(g, s * 66.5, 31.8, -f * 72, 19, mat.green), gear(g, s * 66.5, 58, -f * 45, 19, mat.green));
+    }
+    beam(g, 11, 2, gy, 0, 88, 14); beam(g, 11, 1, gy, 0, 72, -104); beam(g, 11, 1, gy, 0, 56, 114, PI / 2);
+    // ---- 2. intake
     this.roll = [];
     for (const s of [-1, 1]) {
-      const r = new THREE.Group(); r.position.set(s * 29, 0, -97); g.add(r); this.roll.push(r);
-      add(r, cyl(2, 62), mat.steel, 0, 38, 0); for (const y of [9, 19]) { add(r, cyl(9, 7), mat.grey, 0, y, 0); for (let i = 0; i < 6; i++) { const a = i * PI / 3; add(r, rbox(2, 8, 13, .8), mat.flap, Math.sin(a) * 12, y, Math.cos(a) * 12, 0, a); } }
-      add(r, cyl(11, 5, 30), mat.dark, 0, 66, 0);
-      beam(g, 3, 2, team, s * 50, 15, -103, PI / 2, s > 0 ? 1.2 : PI - 1.2);
-      add(g, rbox(4, 22, 34, 1), mat.dark, s * 15.5, 14, -84);
+      const r = new THREE.Group(); r.position.set(s * 25, 0, -103); g.add(r); this.roll.push(r);
+      add(r, cyl(2, 70), mat.steel, 0, 42, 0);
+      for (const y of [8, 17]) { add(r, cyl(7, 7), mat.grey, 0, y, 0); for (let i = 0; i < 6; i++) { const a = i * PI / 3; add(r, rbox(2, 8, 10, .8), mat.flap, Math.sin(a) * 10, y, Math.cos(a) * 10, 0, a); } }
+      add(r, cyl(12.4, 5, 36), mat.dark, 0, 80, 0);
+      beam(g, 3, 2, team, s * 56, 15, -108, PI / 2, s > 0 ? 1 : PI - 1);
+      add(g, rbox(4, 24, 26, 1), mat.dark, s * 14, 15, -76);
     }
-    motor(g, 29, 88, -84, 0, PI);
-    this.eye = sensor(g, 0, 48, -76, -PI / 2, 0, 0xffffff);   // đọc màu, nhìn xuống ngăn trước
-    sensor(g, -44, 30, -108, -PI / 2, 0, 0x7a1010);           // dò vạch
-    sensor(g, 70, 74, -112, 0, 0);                            // khoảng cách
-    // ---- băng đạn bộ y tế bên trái: 2 cột × 5 khối
-    for (const f of [-112, -87.5, -34]) add(g, rbox(3, 134, 27, 1), mat.clear, -74, 146, -f - 13, 0, PI / 2);
-    add(g, rbox(2, 134, 54, .8), mat.clear, -60.5, 146, 74); add(g, rbox(30, 3, 58, 1), mat.dark, -75, 78, 74);
-    this.paddle = new THREE.Group(); this.paddle.position.set(-54, 88, 74); g.add(this.paddle);
-    for (let i = 0; i < 4; i++) { const a = i * PI / 2; add(this.paddle, rbox(3, 16, 48, 1), mat.orange, Math.sin(a) * 7, Math.cos(a) * 7, 0, 0, 0, -a); }
-    motor(g, -22, 92, 76, 0, PI / 2, PI / 2);
-    this.ramp = new THREE.Group(); this.ramp.position.set(-90, 77, 74); g.add(this.ramp); add(this.ramp, rbox(2.5, 70, 56, 1), mat.clear, 0, 35, 0);
-    // ---- kẹp thanh chắn bằng khí nén
-    this.jaws = [-1, 1].map(s => { const j = []; for (const z of [-46, 40]) { j.push(piston(g, s * 66, 84, z, -s * PI / 2, 2 * P)); } const pad = [-46, 40].map(z => { const h = new THREE.Group(); g.add(h); h.position.set(0, 0, z); add(h, rbox(4, 34, 16, 1.5), mat.grey, s * 119, 72, 0); add(h, rbox(36, 4, 14, 1.5), mat.grey, s * 103, 88, 0); add(h, rbox(2, 16, 14, .8), mat.flap, s * 116.4, 62, 0); return h; }); return e => { j.forEach(f => f(e)); pad.forEach(h => { h.position.x = s * (e ? e * 16 : 0); }); }; });
-    // ---- tay sau: hình bình hành 4 thanh nên ngàm luôn nằm ngang
-    motor(g, 40, 66, -ARMF - 8, 0, 0, PI / 2);
-    this.bars = []; for (const [x, h, c] of [[-15, 58, team], [15, 58, team], [-15, 78, 0x3a3d42], [15, 78, 0x3a3d42]]) { const b = new THREE.Group(); b.position.set(x, h, -ARMF); g.add(b); beam(b, 11, 1, c, 0, 0, ARM / 2, PI / 2, PI / 2); add(b, cyl(4, 9), mat.black, 0, 0, 0, 0, 0, PI / 2); this.bars.push(b); }
+    motor(g, 25, 97, -90, PI);
+    // ---- 3. cảm biến màu, đèn báo màu vừa đọc
+    this.eye = sensor(g, 0, 46, -EYE, -PI / 2, 0, 0xffffff); beam(g, 6, 1, gy, 0, 58, -EYE);
+    // ---- 4. vách phân loại và 3 ngăn
+    const gate = this.gate = new THREE.Group(); gate.position.set(0, 0, -G0); g.add(gate);
+    for (const s of [-1, 1]) add(gate, rbox(2.4, 22, 64, .8), mat.orange, s * 12.6, 14, 34);
+    add(gate, rbox(27, 3, 24, 1), mat.orange, 0, 26.5, 10); add(gate, cyl(3, 14), mat.steel, 0, 33, 0);
+    const gm = motor(g, 0, 53, -G0 + 14, PI);
+    for (const x of [-39, -13, 13, 39]) add(g, rbox(2.4, 22, 104, .8), x < -13 || x > 13 ? mat.dark : mat.grey, x, 15.5, 64);
+    add(g, rbox(80, 2, 104, .8), mat.clear, 0, 28, 64);
+    const tint = [0xc4211f, 0xe5c80f, 0x2a8c35];
+    this.doors = [0, 1, 2].map(i => {
+      const d = new THREE.Group(); d.position.set(laneR(i), 0, 118); g.add(d);
+      add(d, rbox(22, 22, 2.4, .8), new THREE.MeshStandardMaterial({ color: tint[i], roughness: .5 }), 0, 15.5, 0); add(d, cyl(1.8, 44, 12), mat.steel, 0, 44, -3);
+      add(g, cyl(5.6, 34, 24), mat.clear, laneR(i), 74, 113); add(g, cyl(6.6, 6, 24), mat.black, laneR(i), 92, 113); add(g, cyl(6.6, 6, 24), mat.black, laneR(i), 57, 113); return d;
+    });
+    // ---- 5. tay gắp 1 động cơ: hình bình hành nên khung luôn nằm ngang
+    motor(g, 18, 88, 84, 0, 0, -PI / 2); add(g, cyl(3, 100), mat.steel, 0, 88, 98, 0, 0, PI / 2);
+    this.bars = [];
+    for (const x of [-46, 46]) for (const [h, c] of [[62, team], [84, dk]]) { const b = new THREE.Group(); b.position.set(x, h, -ARMF); g.add(b); beam(b, 11, 1, c, 0, 0, ARM / 2, PI / 2, PI / 2); add(b, cyl(4, 9), mat.black, 0, 0, 0, 0, 0, PI / 2); this.bars.push(b); }
     const c = this.claw = new THREE.Group(); g.add(c);
-    beam(c, 4, 2, 0xa9adb1, 0, 56, 0); for (const x of [-15, 15]) beam(c, 3, 1, team, x, 66, 0, 0, 0, PI / 2);
-    sensor(c, 0, 40, 0, -PI / 2, 0, 0xffffff);
-    this.fingers = [-1, 1].map(s => { const f = new THREE.Group(); c.add(f); add(f, rbox(38, 5, 6, 1.5), mat.dark, 0, 50, s * 14); add(f, rbox(34, 50, 4, 1.5), mat.dark, 0, 27, s * 31); add(f, rbox(32, 10, 2.5, 1), mat.flap, 0, 5.5, s * 28.6); f.s = s; return f; });
+    beam(c, 20, 2, gy, 0, 50, 0); for (const x of [-46, 46]) beam(c, 3, 1, team, x, 72, 0, PI / 2, 0, PI / 2);
+    this.clips = [];
+    for (const k of [-1, 0, 1]) { // ngàm đàn hồi: vành côn hở và 2 càng trước, sau
+      const m = new THREE.Group(); m.position.x = k * PITCH; c.add(m);
+      add(m, new THREE.CylinderGeometry(33, 29.4, 16, 48, 1, true, .55, PI - 1.1), mat.ring, 0, 9, 0); add(m, new THREE.CylinderGeometry(33, 29.4, 16, 48, 1, true, PI + .55, PI - 1.1), mat.ring, 0, 9, 0);
+      for (const s of [-1, 1]) { const f = new THREE.Group(); f.position.set(0, 44, s * 27); m.add(f); add(f, rbox(20, 42, 3, 1), mat.dark, 0, -21, 0); add(f, rbox(18, 5, 5, 1), mat.flap, 0, -41, -s * .6); f.s = s; this.clips.push(f); }
+      for (const s of [-1, 1]) add(m, rbox(4, 30, 10, 1), mat.grey, s * 31.5, 31, 0);
+    }
+    for (const x of [-50, 50]) { beam(c, 6, 1, team, x, 57, -40, 0, PI / 2); add(c, rbox(10, 55, 4, 1), mat.grey, x, 29, -77); add(c, rbox(12, 4, 9, 1), mat.flap, x, 4.5, -79); } // vấu ôm mép tấm
+    piston(c, 25, 62, 6, PI / 2, 2 * P); this.eye2 = sensor(c, 0, 66, 16, -PI / 2, 0, 0xffffff);
+    // ---- 6. băng đạn bộ y tế
+    for (const z of [-35.5, -9.3, 17]) add(g, rbox(27, 134, 1.8, .7), mat.clear, -76, 161, z);
+    add(g, rbox(2, 134, 54, .8), mat.clear, -61.5, 161, -9.3); add(g, rbox(29, 3, 56, 1), mat.dark, -76, 92.5, -9.3);
+    this.paddle = new THREE.Group(); this.paddle.position.set(-55, 103, -9.3); g.add(this.paddle);
+    for (let i = 0; i < 4; i++) { const a = i * PI / 2; add(this.paddle, rbox(3, 15, 48, 1), mat.orange, Math.sin(a) * 7, Math.cos(a) * 7, 0, 0, 0, -a); }
+    motor(g, -55, 103, -62, PI / 2, 0, PI);
+    this.ramp = new THREE.Group(); this.ramp.position.set(-91, 91, -9.3); g.add(this.ramp); add(this.ramp, rbox(2.5, 82, 56, 1), mat.clear, 0, 41, 0);
+    // ---- 7. kẹp thanh chắn
+    this.jaws = [-1, 1].map(s => {
+      const zs = [-46, 40], j = zs.map(z => piston(g, s * 66, 82, z, -s * PI / 2, 2 * P));
+      const pad = zs.map(z => { const h = new THREE.Group(); g.add(h); h.position.set(0, 0, z); add(h, rbox(4, 34, 16, 1.5), mat.grey, s * 119, 70, 0); add(h, rbox(36, 4, 14, 1.5), mat.grey, s * 103, 85, 0); add(h, rbox(2, 16, 14, .8), mat.flap, s * 116.4, 62, 0); add(g, rbox(3, 26, 14, 1), mat.flap, s * 93.5, 52, z); return h; });
+      return e => { j.forEach(f => f(e)); pad.forEach(h => { h.position.x = s * e * 16; }); };
+    });
     // ---- Brain, khí nén, dây
-    brain(g, 30, 118, 40, 0, this.name); for (const x of [0, 62]) beam(g, 3, 1, 0xa9adb1, x, 90, 62, 0, 0, PI / 2);
-    for (const z of [-26, -50]) { add(g, cyl(13, 74, 28), mat.white, 34, 92, z, 0, 0, PI / 2); for (const x of [-4, 72]) add(g, cyl(13.4, 5, 28), mat.dark, x, 92, z, 0, 0, PI / 2); }
-    add(g, rbox(34, 30, 46, 4), mat.grey, -40, 94, 0); add(g, rbox(26, 20, 34, 3), mat.dark, -42, 92, -52); // bơm + van
-    cable(g, [[-30, 104, -10], [-10, 128, -20], [20, 112, -26]], mat.tube); cable(g, [[-42, 102, -52], [-62, 108, -50], [-72, 88, -46]], mat.tube); cable(g, [[-42, 102, -56], [10, 122, -66], [70, 100, -54], [74, 88, -46]], mat.tube); cable(g, [[-34, 102, -44], [-20, 78, -30], [0, 52, -10]], mat.tube);
-    cable(g, [[60, 114, 8], [66, 106, -30], [50, 96, -70]]); cable(g, [[10, 114, 8], [-10, 96, -10], [0, 70, -30], [0, 60, -70]]); cable(g, [[-2, 114, 72], [-14, 104, 84], [-22, 94, 92]]); cable(g, [[60, 114, 72], [66, 86, 90], [46, 66, 110]]); cable(g, [[72, 114, 30], [84, 90, 50], [60, 56, 84]]);
-    this.lamp = add(g, cyl(9, 5, 28), mat.led, 62, 134, 58); // Touch LED: nút dừng khẩn
+    brain(g, 28, 118, 0, 0, this.name); for (const x of [-4, 60]) beam(g, 2, 1, gy, x, 98, 14, PI / 2, 0, PI / 2);
+    for (const z of [-46, -70]) { add(g, cyl(12, 60, 28), mat.white, z < -60 ? 62 : 44, z < -60 ? 86 : 94, z, 0, 0, PI / 2);  }
+    add(g, rbox(30, 26, 40, 4), mat.grey, 64, 84, 62); add(g, rbox(24, 20, 34, 3), mat.dark, -34, 98, 40); // bơm và van
+    cable(g, [[64, 98, 52], [74, 108, 10], [66, 96, -40]], mat.tube); cable(g, [[-34, 108, 48], [-26, 112, 84], [-26, 96, 112]], mat.tube); cable(g, [[-30, 108, 48], [-6, 116, 88], [0, 96, 112]], mat.tube); cable(g, [[-26, 108, 46], [18, 120, 80], [26, 96, 112]], mat.tube); cable(g, [[-40, 106, 32], [-62, 98, 34], [-70, 84, 38]], mat.tube);
+    cable(g, [[60, 114, -30], [50, 112, -60], [32, 108, -86]]); cable(g, [[10, 114, -30], [6, 96, -40], [4, 68, -46]]); cable(g, [[0, 114, -32], [-6, 90, -66], [0, 60, -80]]); cable(g, [[56, 114, 32], [44, 104, 60], [24, 100, 80]]); cable(g, [[70, 112, 20], [72, 90, 34], [48, 74, 46]]); cable(g, [[-10, 112, -20], [-26, 116, -46], [-46, 108, -58]]);
+    this.led = mat.led.clone(); this.lamp = add(g, cyl(9, 5, 28), this.led, 60, 134, 16);
+    // các chi tiết nằm trên sàn phân loại, ẩn được để nhìn xuống vách và 3 ngăn
+    g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), keep = new Set([...this.roll, ...this.doors]);
+    this.upper = g.children.filter(o => !keep.has(o) && new THREE.Box3().setFromObject(o).applyMatrix4(inv).min.y > 26.9 || o === gm || o === this.claw || this.bars.includes(o));
     this.aim = new THREE.Group(); this.aim.visible = false; g.add(this.aim);
     const am = new THREE.MeshBasicMaterial({ color: 0xe0202c, transparent: true, opacity: .85, depthWrite: false });
-    for (const [z, r] of [[-128, 11], [-CLAW, 29]]) { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 2.6, 44), am); m.rotation.x = -PI / 2; m.position.set(0, 4, z); this.aim.add(m); }
+    for (const [x, z, r] of [[0, -132, 11], ...[-1, 0, 1].map(k => [k * PITCH, -CLAW, 29])]) { const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 2.6, 44), am); m.rotation.x = -PI / 2; m.position.set(x, 4, z); this.aim.add(m); }
   }
 
-  reset(preload = true, manual = false) {
-    Object.assign(this, START, { x: manual ? 785 : START.x, v: 0, w: 0, turn: [0, 0], armA: PI / 2, spin: 0, spinA: 0, carA: 0, carT: null, pocket: Array(12).fill(null), read: Array(12).fill(null), claw_: null, open: 1, pushE: 0, jaw: [0, 0], ramp_: 0, padA: 0, clampL: null, clampR: null, tweens: [], bg: [], proc: null, intake: false, done: false, status: 'Chờ xuất phát', kits: [], log: { misread: 0, lost: 0 } });
-    this.bx = this.x; this.by = this.y; this.gy = 0; this.dt = 0; this.field.items.forEach(i => { i.skip = false; });
-    if (preload) { // nạp sẵn 10 bộ y tế trước trận; thanh chắn dịch sát phải cho robot đủ chỗ
+  xray(on) { this.upper.forEach(o => { o.visible = !on; }); }
+
+  reset(preload = true) {
+    Object.assign(this, START, { t: 0, v: 0, w: 0, ds: 0, turn: [0, 0], armA: STOW * PI / 180, spin: 0, spinA: 0, gateA: 0, gateT: 0, last: null, lane: [[], [], []], way: [], door: [0, 0, 0], shut: [], held: [null, null, null], bad: [], open: 0, jaw: [0, 0], ramp_: 0, padA: 0, clampL: null, clampR: null, tweens: [], bg: [], proc: null, intake: false, done: false, status: 'Nạp sẵn 10 bộ y tế và 2 thanh chắn, nằm trọn trong khu xuất phát', kits: [], log: { misread: 0, lost: 0 } });
+    this.bx = this.x; this.by = this.y; this.bth = this.th; this.gy = 0; this.dt = 0;
+    this.field.items.forEach(i => { i.skip = 0; i.moved = 0; i.under = null; });
+    if (preload) { // rulebook: bộ y tế và thanh chắn được gắn sẵn vào robot, miễn là nằm trọn trong khu xuất phát
       this.kits = this.field.of('kit').slice(); this.kits.forEach(k => { k.holder = 'mag'; });
-      this.field.of('beam').forEach(b => { b.x = 1140 - b.len / 2; });
+      const [big, small] = this.field.of('beam'); this.clampL = small; this.clampR = big;
+      for (const b of [big, small]) Object.assign(b, { holder: 'clamp', lift: 12, flat: false });
     }
     this.pose();
   }
   box() { return R.obb(this.x, this.y, this.th - PI / 2, HL, HW); }
   world(r, f) { const s = Math.sin(this.th), c = Math.cos(this.th); return [this.x + r * c + f * s, this.y + r * s - f * c]; }
-  local(x, y) { const dx = x - this.x, dy = y - this.y, s = Math.sin(this.th), c = Math.cos(this.th); return [dx * c + dy * s, dx * s - dy * c]; }
-  cargo(type, color) { return type === 'kit' ? this.kits : type === 'sample' ? (this.claw_ ? [this.claw_] : []) : this.pocket.filter((p, i) => p && (!color || this.read[i] === color)); }
-  slot(i) { const a = i * PI / 6 + this.carA; return [CR * Math.sin(a), CAR + CR * Math.cos(a)]; }
-  kitPos(i) { return [-75, -62 - (i % 2) * 25.5, 80 + (i >> 1) * 20.4]; }
+  local(x, y) { return loc(this.x, this.y, this.th, x, y); }
+  get inside() { return [...this.way, ...this.lane.flat()]; }
+  cargo(type, color) { return type === 'kit' ? this.kits : type === 'sample' ? this.held.filter(Boolean) : color ? this.lane[LANES.indexOf(color)] : this.inside; }
+  kitPos(i) { return [-76, (i % 2 ? -4 : 22), 94.5 + (i >> 1) * 20.4]; }
 
   pose() {
     const hold = (it, r, f, h, rot = this.th) => { [it.x, it.y] = this.world(r, f); it.h = h; it.rot = rot; };
-    this.pocket.forEach((p, i) => { if (p && p.holder === 'car') hold(p, ...this.slot(i), .6); });
+    for (const p of this.inside) hold(p, p.lr, p.lf, .3);
     this.kits.forEach((k, i) => { if (k.holder === 'mag') hold(k, ...this.kitPos(i)); });
     const tf = ARMF - ARM * Math.cos(this.armA), th = ARM * Math.sin(this.armA);
-    if (this.claw_?.holder === 'claw') hold(this.claw_, 0, tf, th + .5);
+    this.held.forEach((s, k) => { if (s) hold(s, (k - 1) * PITCH, tf, th + .6); });
     [this.clampL, this.clampR].forEach((b, i) => { if (b?.holder === 'clamp') hold(b, i ? CLAMP : -CLAMP, OFF(b), b.lift ?? 12, this.th - PI / 2); });
     if (this.headless) return;
     this.g.position.set(this.x - R.W / 2, .4, this.y); this.g.rotation.y = -this.th;
-    this.wheels.forEach((w, i) => { w.rotation.x = -this.turn[i >> 1]; });
-    this.car.rotation.y = -this.carA; this.push(this.pushE); this.roll.forEach((r, i) => { r.rotation.y = (i ? -1 : 1) * this.spinA; });
+    this.wheels.forEach((w, i) => { w.rotation.x = -this.turn[i >> 1]; }); this.gears.forEach((q, i) => { q.rotation.x = (i % 2 ? 1 : -1) * this.turn[i >> 2]; });
+    this.gate.rotation.y = this.gateA; this.roll.forEach((r, i) => { r.rotation.y = (i ? -1 : 1) * this.spinA; });
+    this.doors.forEach((d, i) => { d.position.y = this.door[i] * 24; });
     this.bars.forEach(b => { b.rotation.x = -this.armA; }); this.claw.position.set(0, th, -tf);
-    this.fingers.forEach(f => { f.position.z = f.s * this.open * 7; });
+    this.clips.forEach(f => { f.rotation.x = -f.s * this.open * .22; });
     this.jaws.forEach((j, i) => j(this.jaw[i])); this.ramp.rotation.z = this.ramp_ * 2.62; this.paddle.rotation.z = this.padA;
+    this.led.emissive.setHex({ red: 0xff2a20, yellow: 0xffd21a, green: 0x2dff5a }[this.last] || 0xbfd8ff);
   }
 
   // ---------- chuyển động, mỗi yield là một bước this.dt
   *wait(t) { while (t > 0) { t -= this.dt; yield; } }
   *anim(k, to, T) { const a = this[k]; for (let t = 0; t < T;) { t = Math.min(T, t + this.dt); this[k] = a + (to - a) * ease(t / T); yield; } }
+  *arm(deg, T) { yield* this.anim('armA', deg * PI / 180, T); }
   *face(th, each, wmax = SPEC.wmax) {
     const e = this.noise; if (e) this.gy += N(SPEC.drift);
-    const goal = th + (e ? this.gy + N(SPEC.turnErr) : 0); let w = 0, far = Math.abs(wrap(goal - this.th)) > .05;
+    const goal = th + (e ? this.gy + N(SPEC.turnErr) : 0); let w = 0; const far = Math.abs(wrap(goal - this.th)) > .05;
     for (;;) {
       const d = wrap(goal - this.th); if (Math.abs(d) < .001) break;
-      w = Math.min(w + 9 * this.dt, wmax * SPEC.slow, Math.sqrt(2 * 7 * Math.abs(d)) + .03);
+      w = Math.min(w + 11 * this.dt, wmax * SPEC.slow, Math.sqrt(2 * 9 * Math.abs(d)) + .03);
       const s = Math.min(Math.abs(d), w * this.dt) * Math.sign(d); this.th += s; this.turn[0] += s * TRACK / WR; this.turn[1] -= s * TRACK / WR;
-      this.shove(); each?.(); yield;
+      this.keepIn(); this.shove(); each?.(); yield;
     }
-    this.th = wrap(this.th); this.bth = th; if (far) yield* this.wait(.1);
+    this.th = wrap(this.th); this.bth = th; if (far) yield* this.wait(.08);
   }
   *go(x, y, { back = false, v: vm = SPEC.vmax, each } = {}) {
     const len = Math.hypot(x - this.bx, y - this.by); if (len < 1.5) return;
     const a = Math.atan2(x - this.bx, -(y - this.by)), k = this.noise ? 1 + N(SPEC.distErr) : 1; let v = 0;
+    if (back === 'auto') back = Math.cos(a - this.th) < 0;
     yield* this.face(a + (back ? PI : 0));
     const ux = Math.sin(a), uy = -Math.cos(a), sg = back ? -1 : 1;
     for (;;) {
       const rem = (x - this.bx) * ux + (y - this.by) * uy; if (rem <= .3) break;
-      v = Math.min(v + 750 * this.dt, vm * SPEC.slow, Math.sqrt(2 * 650 * rem) + 8);
-      const s = Math.min(rem, v * this.dt), px = this.x, py = this.y;
-      this.bx += ux * s; this.by += uy * s; this.x += Math.sin(this.th) * s * k * sg; this.y -= Math.cos(this.th) * s * k * sg;
-      this.turn[0] += s / WR * sg; this.turn[1] += s / WR * sg;
-      this.keepIn(); this.lines(px, py); this.shove(); each?.(); yield;
+      v = Math.min(v + 1000 * this.dt, vm * SPEC.slow, Math.sqrt(2 * 850 * rem) + 8);
+      const s = Math.min(rem, v * this.dt); this.bx += ux * s; this.by += uy * s; this.roll_(s * k * sg); each?.(); yield;
     }
   }
-  keepIn() { const c = this.boxes().flatMap(R.corners), xs = c.map(p => p[0]), ys = c.map(p => p[1]); this.x += Math.max(0, -Math.min(...xs)) - Math.max(0, Math.max(...xs) - R.W); this.y += Math.max(0, R.YMIN - Math.min(...ys)) - Math.max(0, Math.max(...ys) - R.L); }
+  roll_(s) { this.x += Math.sin(this.th) * s; this.y -= Math.cos(this.th) * s; this.ds += s; this.turn[0] += s / WR; this.turn[1] += s / WR; this.keepIn(); this.shove(); }
   boxes() { return [this.box(), ...[this.clampL, this.clampR].map((b, i) => { if (b?.holder !== 'clamp') return null; const [x, y] = this.world(i ? CLAMP : -CLAMP, OFF(b)); return R.obb(x, y, this.th - PI / 2, b.len / 2, 10); }).filter(Boolean)]; }
-  lines(px, py) { // cảm biến quang dò mép băng đen → sửa sai số theo trục cắt vạch
-    if (!this.noise) return; const s = Math.sin(this.th), c = Math.cos(this.th), ox = -44 * c + 108 * s, oy = -44 * s - 108 * c;
-    const x0 = px + ox, y0 = py + oy, x1 = this.x + ox, y1 = this.y + oy;
-    for (const [a, b, e, d] of R.TAPES) {
-      const wide = e - a > d - b;
-      if (wide && Math.abs(c) > .9 && x1 > a && x1 < e && (y0 - b) * (y1 - b) < 0) this.by = this.y + N(SPEC.lineErr);
-      if (!wide && Math.abs(s) > .9 && y1 > b && y1 < d && (x0 - a) * (x1 - a) < 0) this.bx = this.x + N(SPEC.lineErr);
-    }
-  }
-  *ram(axis, target, sg) { // đẩy sát vách bằng chính đầu thanh chắn: vừa đúng chỗ, vừa sửa góc và vị trí
-    const T = .35, a = this[axis], th0 = this.th, want = this.bth;
+  keepIn() { const c = this.boxes().flatMap(R.corners), xs = c.map(p => p[0]), ys = c.map(p => p[1]); this.x += Math.max(0, -Math.min(...xs)) - Math.max(0, Math.max(...xs) - R.W); this.y += Math.max(0, R.YMIN - Math.min(...ys)) - Math.max(0, Math.max(...ys) - R.L); }
+  *ram(axis, target, sg) { // tì sát vách: vừa đúng chỗ, vừa sửa góc và vị trí
+    const T = .3, a = this[axis], th0 = this.th, want = this.bth;
     for (let t = 0; t < T;) { t = Math.min(T, t + this.dt); const e = t / T; this[axis] = a + (target - a) * e; this.th = th0 + wrap(want - th0) * e; this.turn[0] += sg * 60 * this.dt / WR; this.turn[1] += sg * 60 * this.dt / WR; yield; }
     this.gy = 0; this['b' + axis] = target;
   }
 
-  // ---------- va chạm thật: thân robot xô mọi quân nó chạm phải
+  // ---------- va chạm: thân robot xô mọi quân nó chạm phải
   shove() {
+    const body = this.box();
     for (const it of this.field.items) {
       if (it.holder) continue;
-      if (it.type === 'sample') { // mâm xoay nằm sát sàn nên gạt cả đĩa mẫu
-        const [cx, cy] = this.world(0, CAR), d = Math.hypot(it.x - cx, it.y - cy); if (d < 96) { it.x = cx + (it.x - cx) / d * 96; it.y = cy + (it.y - cy) / d * 96; this.field.clamp(it); this.field.settle(it); } continue;
+      const q = it.type === 'beam' ? R.beamBox(it) : R.obb(it.x, it.y, this.th, it.r, it.r);
+      if (it.under === this) { if (R.sat(body, q)) continue; it.under = null; }
+      const l = this.local(it.x, it.y); if (it.type !== 'beam' && (Math.abs(l[0]) > 170 || Math.abs(l[1]) > 190)) continue;
+      if (it.type === 'patient' && Math.abs(l[0]) < 32 && l[1] > 60) { // trong phễu intake
+        if (l[1] < 119 && this.intake && this.suck(it)) continue;
+        if (l[1] < 113) { [it.x, it.y] = this.world(l[0] * .9, 113); this.field.clamp(it); } continue;
       }
-      const l = this.local(it.x, it.y); if (Math.abs(l[0]) > 200 || Math.abs(l[1]) > 280) { if (it.type !== 'beam') continue; }
-      if (it.type === 'patient' && Math.abs(l[0]) < 25 && l[1] > 60) { // trong miệng intake
-        if (l[1] < 118 && this.intake) { if (this.suck(it)) continue; }
-        if (l[1] < 107) { [it.x, it.y] = this.world(l[0], 107); this.field.clamp(it); } continue;
-      }
-      for (const b of this.boxes()) { const q = it.type === 'beam' ? R.beamBox(it) : R.obb(it.x, it.y, this.th, it.r, it.r), p = R.sat(b, q); if (p) { it.x += p.x; it.y += p.y; this.field.clamp(it); if (it.type !== 'beam') this.field.settle(it); } }
+      for (const b of it.type === 'sample' ? [body] : this.boxes()) { const p = R.sat(b, q); if (p) { it.x += p.x; it.y += p.y; it.moved += Math.hypot(p.x, p.y); this.field.clamp(it); if (it.type === 'sample') for (const o of this.field.items) { // hai đĩa mẫu chạm nhau thì đẩy nhau
+          const d = Math.hypot(o.x - it.x, o.y - it.y); if (o === it || o.type !== 'sample' || o.holder || d >= 56 || R.slotOf(o) >= 0) continue;
+          const e = (56 - d) / (d || 1); o.x += (o.x - it.x) * e; o.y += (o.y - it.y) * e; o.moved += 56 - d; this.field.clamp(o); this.field.settle(o);
+        }
+        if (it.type !== 'beam') this.field.settle(it); } }
     }
   }
-  front() { for (let i = 0; i < 12; i++) if (Math.abs(wrap(i * PI / 6 + this.carA)) < .02) return i; return -1; }
-  suck(it) { // nuốt một trụ vào ngăn đang ở phía trước
-    const i = this.front(); if (i < 0 || this.pocket[i] || this.carT !== null || this.tweens.some(t => t.it.type === 'patient') || it.skip) return false;
-    if (this.noise && Math.random() < SPEC.intakeMiss * SPEC.k) { it.skip = true; this.log.lost++; return false; }
-    this.pocket[i] = it; it.holder = 'move';
-    this.fly(it, () => [...this.world(0, CAR + CR), .6, this.th], .16, 0, () => {
-      it.holder = 'car'; let ok = 0; for (let k = 0; k < 5; k++) if (!this.noise || Math.random() > SPEC.colorMiss * SPEC.k) ok++;
-      this.read[i] = ok >= 3 ? it.color : ['red', 'yellow', 'green'].filter(c => c !== it.color)[Math.random() * 2 | 0]; if (ok < 3) this.log.misread++;
-      const n = this.nextEmpty(i); if (n >= 0) this.bg.push(this.index(n));
-    });
-    return true;
+  suck(it) {
+    if (it.skip > this.t || this.inside.length >= 13 || this.way.some(p => p.lf > 88)) return false;
+    if (this.noise && Math.random() < SPEC.intakeMiss * SPEC.k) { it.skip = this.t + .3; const l = this.local(it.x, it.y);[it.x, it.y] = this.world(l[0] + N(7), l[1] + 4); this.log.lost++; return false; }
+    const l = this.local(it.x, it.y); it.holder = 'lane'; it.lr = l[0]; it.lf = l[1]; it.to = null; this.way.push(it); return true;
   }
-  nextEmpty(i) { for (let k = 1; k < 12; k++) { const j = (i + 12 - k) % 12; if (!this.pocket[j]) return j; } return -1; }
-  *index(i) { const d = wrap(-i * PI / 6 - this.carA), a = this.carA, T = .1 + Math.abs(d) / 5.2; this.carT = i; for (let t = 0; t < T;) { t = Math.min(T, t + this.dt); this.carA = a + d * ease(t / T); yield; } this.carA = wrap(-i * PI / 6); this.carT = null; }
+  sort(dt) { // trụ đứng yên trên sân khi robot chạy tới, nên trôi dần về cuối ngăn; intake chỉ đẩy đoạn đầu
+    const mv = Math.max(0, this.ds); this.ds = 0;
+    for (const p of [...this.way]) {
+      const was = p.lf; p.lf -= mv + (this.spin > 0 && p.lf > G0 - 8 ? 170 * dt : 0);
+      if (p.to === null && p.lf <= EYE) { // đọc màu 5 lần, lấy đa số
+        let ok = 0; for (let k = 0; k < 5; k++) if (!this.noise || Math.random() > SPEC.colorMiss * SPEC.k) ok++;
+        this.last = ok >= 3 ? p.color : LANES.filter(c => c !== p.color)[Math.random() * 2 | 0]; if (ok < 3) this.log.misread++;
+        p.to = LANES.indexOf(this.last); const n = i => this.lane[i].length + this.way.filter(q => q !== p && q.to === i).length;
+        if (n(p.to) >= CAP) p.to = [1, 0, 2].find(i => n(i) < CAP) ?? 1;
+      }
+      const first = this.way.find(q => q.to !== null && q.lf > G1);
+      if (first === p) this.gateT = Math.atan2(laneR(p.to), G0 - G1); // vách chờ trụ trước ra hết rồi mới đổi góc
+      if (p.lf < G0 + 11 && was >= G0 + 11 - 1e-6 && (first !== p || Math.abs(this.gateA - this.gateT) > .06)) p.lf = G0 + 11;
+      p.lr += ((p.lf > G0 ? 0 : laneR(p.to) * Math.min(1, (G0 - p.lf) / (G0 - G1))) - p.lr) * Math.min(1, p.lf > G0 ? dt * 14 : 1);
+      if (p.lf <= G1) { p.lr = laneR(p.to); this.lane[p.to].push(p); this.way.splice(this.way.indexOf(p), 1); }
+    }
+    this.lane.forEach(l => l.forEach((p, i) => { p.lf = Math.max(LF0 + i * LGAP, p.lf - mv); }));
+    const d = this.gateT - this.gateA; this.gateA += Math.sign(d) * Math.min(Math.abs(d), 9 * dt);
+    this.shut = this.shut.filter(s => { s.left -= mv; if (s.left > 0) return true; this.bg.push(this.shutDoor(s.i)); return false; });
+  }
+  *slideDoor(i, to) { const a = this.door[i]; for (let t = 0; t < 1;) { t = Math.min(1, t + this.dt / .12); this.door[i] = a + (to - a) * t; yield; } }
+  *shutDoor(i) { yield* this.slideDoor(i, 0); }
   fly(it, end, T, arc, done) { it.holder ||= 'move'; this.tweens.push({ it, x: it.x, y: it.y, h: it.h, rot: it.rot, end, T, arc, done, t: 0 }); }
 
   // ---------- các thao tác
-  *eject(color, n) { // xoay đúng màu ra cửa, piston đẩy, intake quay ngược
-    let k = 0; this.intake = false;
-    while (k < n) {
-      while (this.carT !== null) yield;
-      const c = this.pocket.map((p, i) => i).filter(i => this.pocket[i] && this.read[i] === color).sort((a, b) => Math.abs(wrap(-a * PI / 6 - this.carA)) - Math.abs(wrap(-b * PI / 6 - this.carA)))[0];
-      if (c === undefined) return k;
-      yield* this.index(c); this.spin = -1; const it = this.pocket[c]; this.pocket[c] = this.read[c] = null; it.holder = 'move';
-      yield* this.anim('pushE', 1, .14); let end = false, at = this.world(this.noise ? N(2.5) : 0, 129);
-      this.fly(it, () => [...at, 0, this.th], .16, 0, () => { end = true; });
-      while (!end) { this.line(it); yield; }
-      it.holder = null; it.skip = false; [it.x, it.y] = at; this.field.clamp(it); this.line(it); this.field.settle(it); yield* this.anim('pushE', 0, .1); k++;
-    }
-    this.spin = 0; return k;
+  *release(color, n) { // nâng cửa sau của ngăn; robot chạy tới thì n trụ đầu đứng lại trên sân
+    const i = LANES.indexOf(color); if (!this.lane[i].length) return;
+    yield* this.slideDoor(i, 1);
+    const out = this.lane[i].splice(0, n);
+    for (const p of out) { [p.x, p.y] = this.world(p.lr + (this.noise ? N(1.2) : 0), p.lf); p.holder = null; p.under = this; p.skip = 1e9; this.field.clamp(p); this.field.settle(p); }
+    this.shut.push({ i, left: out.length * LGAP + 6 });
   }
-  line(it) { // trụ mới đẩy các trụ trước nó thành hàng
-    const s = Math.sin(this.th), c = Math.cos(this.th); let prev = it;
-    const q = this.field.items.filter(o => o !== it && !o.holder && (o.type === 'patient' || o.type === 'kit')).map(o => [o, this.local(o.x, o.y)]).filter(([, l]) => Math.abs(l[0]) < 22 && l[1] > 95 && l[1] < 260).sort((a, b) => a[1][1] - b[1][1]);
-    for (const [o] of q) { const l0 = this.local(prev.x, prev.y)[1], l = this.local(o.x, o.y)[1], need = prev.r + o.r + .4 - (l - l0); if (need > 0) { o.x += s * need; o.y -= c * need; this.field.clamp(o); } prev = o; }
-  }
-  *kick() { // cánh gạt quay ¼ vòng, nhả 2 bộ y tế xuống máng bên trái
-    if (!this.kits.length) return; if (!this.ramp_) yield* this.anim('ramp_', 1, .3);
+  *kick() { // cánh gạt quay ¼ vòng, nhả 1 cặp bộ y tế xuống máng bên trái
+    if (!this.kits.length) return; if (!this.ramp_) yield* this.anim('ramp_', 1, .25);
     const two = this.kits.splice(0, 2); let n = two.length;
-    two.forEach((k, i) => { k.holder = 'move'; const e = this.world(-136 + (this.noise ? N(5) : 0), -61.5 - i * 27 + (this.noise ? N(2) : 0)), rot = this.th + (this.noise ? N(.12) : 0); this.fly(k, () => [...e, 0, rot], .36, 6, () => { k.holder = null; k.x = e[0]; k.y = e[1]; this.field.clamp(k); this.field.settle(k); n--; }); });
-    yield* this.anim('padA', this.padA + PI / 2, .3); while (n) yield;
+    two.forEach((k, i) => { k.holder = 'move'; const e = this.world(-136 + (this.noise ? N(4) : 0), (i ? -4 : 22) + (this.noise ? N(1.5) : 0)), rot = this.th + (this.noise ? N(.1) : 0); this.fly(k, () => [...e, 0, rot], .34, 6, () => { k.holder = null; k.x = e[0]; k.y = e[1]; this.field.clamp(k); this.field.settle(k); n--; }); });
+    yield* this.anim('padA', this.padA + PI / 2, .28); while (n) yield;
   }
-  *arm(deg, T) { yield* this.anim('armA', deg * PI / 180, T); }
-  *load() { // luật g.4.1–4.2: đội đưa thanh chắn cho robot khi robot nằm trọn trong khu xuất phát
-    this.status = 'Đội trao 2 thanh chắn trong khu xuất phát';
-    const bs = this.field.of('beam'); let n = 2; this.jaw = [1, 1];
-    // thanh ngắn bên trái (dựng dọc), thanh dài bên phải (dựng ngang)
-    for (const [b, key, s] of [[bs[1], 'clampL', -1], [bs[0], 'clampR', 1]]) { this[key] = b; b.holder = 'hand'; b.lift = 12; this.fly(b, () => [...this.world(s * CLAMP, OFF(b)), 12, this.th - PI / 2], .9, 90, () => { b.holder = 'clamp'; n--; }); yield* this.wait(.25); }
-    while (n) yield; for (let t = 0; t < 1;) { t = Math.min(1, t + this.dt / .25); this.jaw = [1 - t, 1 - t]; yield; }
-  }
-  *release(key) {
+  *unclamp(key) {
     const b = this[key], i = key === 'clampL' ? 0 : 1; if (!b) return;
     for (let t = 0; t < 1;) { t = Math.min(1, t + this.dt / .3); this.jaw[i] = t; b.lift = 12 * (1 - t); yield; }
-    b.holder = null; b.h = 0; b.lift = null; this[key] = null; yield* this.wait(.1);
+    b.holder = null; b.h = 0; b.lift = null; this[key] = null; yield* this.wait(.1); this.bg.push(this.rejaw(i));
   }
-  *align(x, y, err) { // chỉnh tinh theo cảm biến quang trên tay: xoay rồi tiến/lùi
-    const e = this.noise ? err : 0, l = this.local(x, y), d = Math.atan2(l[0] + N(e), -l[1]); // lệch ngang → góc
-    let left = d; while (Math.abs(left) > 1e-4) { const s = Math.sign(left) * Math.min(Math.abs(left), 1.1 * this.dt); this.th -= s; left -= s; yield; }
-    let m = this.local(x, y)[1] - CLAW + N(e); while (Math.abs(m) > .05) { const s = Math.sign(m) * Math.min(Math.abs(m), 130 * this.dt); this.x += Math.sin(this.th) * s; this.y -= Math.cos(this.th) * s; this.bx += Math.sin(this.th) * s; this.by -= Math.cos(this.th) * s; m -= s; this.shove(); yield; }
-    yield* this.wait(.25); const q = this.local(x, y); return Math.hypot(q[0], q[1] - CLAW);
+  *rejaw(i) { yield* this.wait(1.2); for (let t = 0; t < 1;) { t = Math.min(1, t + this.dt / .3); this.jaw[i] = 1 - t; yield; } }
+  *align(x, y, k, err) { // chỉnh tinh theo cảm biến quang trên khung: tiến/lùi rồi xoay cho ngàm k vào đúng mục tiêu
+    const e = this.noise ? err : 0, tx = x + N(e), ty = y + N(e), rk = (k - 1) * PITCH, l = this.local(tx, ty);
+    let m = l[1] + Math.sqrt(Math.max(0, rk * rk + CLAW * CLAW - l[0] * l[0]));
+    if (Math.abs(m) > 45) return 99;
+    while (Math.abs(m) > .05) { const s = Math.sign(m) * Math.min(Math.abs(m), 150 * this.dt); this.roll_(s); this.bx += Math.sin(this.th) * s; this.by -= Math.cos(this.th) * s; m -= s; yield; }
+    const q = this.local(tx, ty); let a = wrap(Math.atan2(q[0], q[1]) - Math.atan2(rk, CLAW));
+    while (Math.abs(a) > 1e-4) { const s = Math.sign(a) * Math.min(Math.abs(a), 1.3 * this.dt); this.th += s; a -= s; yield; }
+    yield* this.wait(.12); const z = this.local(x, y); return Math.hypot(z[0] - rk, z[1] - CLAW);
   }
-  *takeSample(s) {
-    const near = s.x < 38 || s.y > 1143; // sát vách thì ngàm khó lọt
-    const sb = Math.max(.3, Math.min(.85, (s.y - 850) / 240)), cb = Math.sqrt(1 - sb * sb);
-    yield* this.go(Math.max(150, s.x + 240 * cb), s.y - 240 * sb); yield* this.face(Math.atan2(this.bx - s.x, s.y - this.by));
-    for (let k = 0; k < 2; k++) {
-      const e = yield* this.align(s.x, s.y, SPEC.seeErr);
-      yield* this.arm(0, .32); yield* this.anim('open', 0, .12);
-      if (!this.noise || (e < 7 && Math.random() > SPEC.clawMiss * SPEC.k + (near ? .3 : 0))) { this.claw_ = s; s.holder = 'claw'; yield* this.arm(17, .28); return true; }
-      yield* this.anim('open', 1, .1); yield* this.arm(17, .28);
+  // các tư thế gắp hợp lệ cho mẫu s bằng ngàm k: khung lọt giữa các vách, không đè mẫu khác, thân không chạm gì
+  poses(s, free, others, push) { // push: chấp nhận thân xô mẫu khác khi không còn cách nào
+    const out = [], stay = this.field.items.filter(i => i.type === 'patient' && !i.holder && i.x < 400 && i.y > 600), beams = this.clampL || this.clampR;
+    for (const k of free) for (let a = -25; a <= 115; a += 5) {
+      const th = rear(a), r = (k - 1) * PITCH, x = s.x - r * Math.cos(th) - CLAW * Math.sin(th), y = s.y - r * Math.sin(th) + CLAW * Math.cos(th);
+      if (!within(rect(x, y, th, 130, CLAW - 31.5, CLAW + 31.5)) || !within(rect(x, y, th, beams ? 117 : 91, beams ? -BL - 1 : -HL - 1, beams ? BL + 1 : HL + 1))) continue;
+      if (stay.some(p => { const l = loc(x, y, th, p.x, p.y); return Math.abs(l[0]) < 131 && Math.abs(l[1]) < 153; })) continue;
+      if (rect(x, y, th, HW, -HL, HL).some(c => c[0] > 297 && c[0] < 646 && c[1] > 1066)) continue; // được leo mép tấm gỗ 3 mm nhưng không chạm ô
+      if ((push ? [s] : [s, ...others]).some(o => { const l = loc(x, y, th, o.x, o.y); return Math.abs(l[0]) < 119 && Math.abs(l[1]) < 149; })) continue;
+      if (others.some(o => underFrame(loc(x, y, th, o.x, o.y), 5)) || this.bad.some(b => b.s === s && b.k === k && Math.abs(b.th - th) < .12)) continue;
+      out.push({ s, k, x, y, th });
+    }
+    return out;
+  }
+  best(from, S, free, push) { // thử mọi thứ tự và cách chia ngàm, chọn cách gắp được nhiều nhất và nhanh nhất
+    let top = { n: 0, c: 0, path: [] };
+    for (const s of S) {
+      const o = S.filter(q => q !== s), all = this.poses(s, free, o, push), cost = p => Math.hypot(p.x - from.x, p.y - from.y) / 300 + Math.abs(wrap(p.th - from.th)) / 2.2;
+      for (const k of free) {
+        const p = all.filter(p => p.k === k).sort((a, b) => cost(a) - cost(b))[0]; if (!p) continue;
+        const z = this.best(p, o, free.filter(q => q !== k), push), n = z.n + 1, c = z.c + cost(p); if (n > top.n || (n === top.n && c < top.c)) top = { n, c, path: [p, ...z.path] };
+      }
+    }
+    return top;
+  }
+  *takeSample(p) {
+    yield* this.go(p.x, p.y, { back: 'auto' }); yield* this.face(p.th);
+    for (let i = 0; i < 2; i++) {
+      const e = yield* this.align(p.s.x, p.s.y, p.k, SPEC.seeErr); if (e > 40) return false;
+      const jam = this.field.of('sample').some(o => o !== p.s && !o.holder && underFrame(this.local(o.x, o.y)));
+      yield* this.arm(0, .3);
+      if (!jam && (!this.noise || (e < 8 && Math.random() > SPEC.clawMiss * SPEC.k))) { this.held[p.k] = p.s; p.s.holder = 'claw'; yield* this.arm(HOVER, .28); return true; }
+      yield* this.arm(HOVER, .28); if (jam) return false;
     }
     return false;
   }
-  *putSample(q) {
-    const s = this.claw_; if (!s) return;
-    yield* this.go(q[0], 866); yield* this.face(0); const e = yield* this.align(q[0], q[1], 1.9);
-    yield* this.arm(1, .32); yield* this.wait(.35); // rung nhẹ cho đĩa tự rơi vào lỗ
-    this.claw_ = null; s.holder = null;
-    if (e < 6) { const a = Math.random() * 7, r = this.noise ? Math.random() * 1.6 : 0; s.x = q[0] + r * Math.cos(a); s.y = q[1] + r * Math.sin(a); } else [s.x, s.y] = this.world(0, CLAW);
-    this.field.settle(s); yield* this.anim('open', 1, .12); yield* this.arm(17, .28);
+  *putSamples(d = 0) { // d: dịch khung d ô khi chỉ còn một ô trống
+    // khung ôm mép tấm, vành côn lọt lỗ, một piston nhả cả 3 mẫu
+    const cx = R.SLOTS[1][0] + d * PITCH, cy = R.SLOTS[1][1], e = yield* this.align(cx, cy, 1, 2); yield* this.arm(1.3, .3);
+    if (e < 9) { // vành côn tự kéo khung vào đúng tâm lỗ
+      const [x, y, th] = [this.x, this.y, this.th], h = this.noise ? N(.5) : 0;
+      for (let t = 0; t < 1;) { t = Math.min(1, t + this.dt / .2); this.x = x + (cx + h - x) * t; this.y = y + (cy + CLAW - y) * t; this.th = th + wrap(-th) * t; yield; }
+    }
+    yield* this.anim('open', 1, .12);
+    this.held.forEach((s, k) => { if (!s) return; this.held[k] = null; s.holder = null;[s.x, s.y] = this.world((k - 1) * PITCH, CLAW); const q = R.SLOTS[k + d]; if (e < 9 && Math.hypot(s.x - q[0], s.y - q[1]) > 2) { s.x = q[0] + 1; s.y = q[1]; } this.field.settle(s); });
+    yield* this.wait(.2); yield* this.arm(HOVER, .28); this.open = 0;
+    if (e < 9) { this.bx = cx; this.by = cy + CLAW; this.gy = 0; this.bth = 0; } // ôm được tấm nghĩa là biết chính xác mình ở đâu
   }
 
-  // ---------- chương trình tự động. skip = bỏ nhiệm vụ mẫu
-  *plan(skip) {
-    this.t = 0; const F = this.field, W = -PI / 2, E = PI / 2, S = PI;
-    F.of('beam').forEach((b, i) => { this.fly(b, () => [b.len / 2 + 830, 1232 + i * 26, -19, 0], 1.1, 60, () => { b.holder = 'team'; }); b.holder = 'hand'; }); // đội cầm thanh ra mép bàn
-    yield* this.go(756, 800);
-    if (!skip) yield* this.samples();
-    // ---- 12 bệnh nhân: 4 lượt chạy dọc hàng, đọc màu ngay khi nuốt
-    this.status = 'Hút bệnh nhân hàng dưới, đọc màu từng trụ'; const sw = { v: SPEC.sweep };
-    this.bg.push(this.arm(90, .5)); yield* this.go(560, 800); yield* this.go(560, 650); this.intake = true; this.spin = 1;
-    yield* this.go(247, 650, sw); yield* this.go(896, 650, sw);
-    this.status = 'Hút bệnh nhân hàng trên, đọc màu từng trụ';
-    yield* this.go(600, 450); yield* this.go(896, 450, sw); yield* this.go(247, 450, sw); this.intake = false; this.spin = 0;
-    // ---- khu y tế, đi từ trái sang phải
-    const lane = 262;
-    this.status = 'PCC trái: thả ca vàng và 2 bộ y tế';
-    yield* this.go(168, 330); yield* this.go(168, lane - 22); yield* this.face(0); yield* this.eject('yellow', 2); yield* this.go(168, 318, { back: true });
-    yield* this.go(300, lane); yield* this.go(312, lane); yield* this.face(E); yield* this.kick();
-    this.status = 'Bệnh viện: 6 bộ y tế và ca đỏ';
-    yield* this.go(459, lane); yield* this.kick(); yield* this.go(514, lane); yield* this.kick();
-    yield* this.go(571, 300); yield* this.go(571, lane + 4); yield* this.face(0); yield* this.eject('red', 12); yield* this.go(571, 316, { back: true });
-    yield* this.go(786, lane); yield* this.face(E); yield* this.kick();
-    this.status = 'PCC phải: 2 bộ y tế và ca vàng';
-    yield* this.go(962, lane); yield* this.kick(); yield* this.go(985, 300); yield* this.go(985, lane); yield* this.face(0); yield* this.eject('yellow', 12);
-    // ---- khu hồi phục
-    this.status = 'Đưa ca xanh về khu hồi phục';
-    yield* this.go(985, 420, { back: true }); yield* this.go(985, 886); yield* this.eject('green', 12); yield* this.go(985, 760, { back: true });
+  // ---------- chương trình tự động
+  *plan() {
+    const S = PI, E = PI / 2, sw = { v: SPEC.sweep }, lane = 262, rl = R.YMIN + HL, bk = { back: true };
+    yield* this.samples();
+    this.status = 'Hút bệnh nhân hàng dưới, cảm biến màu lái vách phân loại'; this.bg.push(this.arm(STOW, .6));
+    yield* this.go(552, 650); this.intake = true; this.spin = 1; yield* this.go(243, 650, sw); yield* this.go(900, 650, sw);
+    this.status = 'Hút bệnh nhân hàng trên, cảm biến màu lái vách phân loại';
+    yield* this.go(600, 650); yield* this.go(600, 450); yield* this.go(900, 450, sw); yield* this.go(243, 450, sw);
     // ---- thanh chắn
-    this.status = 'Về nhận thanh chắn'; yield* this.go(785, 790); yield* this.go(785, 1038); yield* this.load();
-    this.status = 'Dựng thanh ngắn, tì vào vách để thẳng góc';
-    yield* this.go(785, 770, { back: true }); yield* this.go(205, 770); yield* this.go(164, 880); yield* this.go(164, 1034); yield* this.face(S); yield* this.ram('y', 1041, 1); yield* this.release('clampL');
-    this.status = 'Dựng thanh dài và đẩy khép kín';
-    yield* this.go(164, 795, { back: true }); yield* this.go(200, 690, { back: true }); yield* this.go(440, 803); yield* this.face(E);
-    yield* this.go(147, 803, { back: true }); yield* this.ram('x', 140, -1); yield* this.release('clampR'); yield* this.nudge(); yield* this.go(430, 795);
+    this.status = 'Dựng thanh chắn ngắn, tì vào vách ngoài cho thẳng';
+    yield* this.go(164, 640); this.intake = false; this.spin = 0; yield* this.go(164, 1034); yield* this.face(S); yield* this.ram('y', 1041, 1); yield* this.unclamp('clampL');
+    this.status = 'Dựng thanh chắn dài, đẩy khép kín khu cách ly';
+    yield* this.go(170, 765, bk); yield* this.go(430, 803); yield* this.face(E); yield* this.go(147, 803, bk); yield* this.ram('x', 140, -1); yield* this.unclamp('clampR'); yield* this.nudge();
+    // ---- khu y tế: luôn lùi đuôi vào, tì vách, nâng cửa rồi chạy tới
+    this.status = 'PCC trái: thả 2 ca vàng và 2 bộ y tế';
+    yield* this.go(430, 790); yield* this.go(154, 420, bk); yield* this.dock(154, rl + 4, S, 'y', rl); yield* this.release('yellow', 2);
+    yield* this.go(154, lane); yield* this.face(E); yield* this.kick();
+    this.status = 'Bệnh viện: 6 bộ y tế và ca đỏ';
+    yield* this.go(352, lane); yield* this.kick(); yield* this.go(408, lane); yield* this.kick();
+    yield* this.go(590, lane); yield* this.dock(590, rl + 4, S, 'y', rl); yield* this.release('red', 9); yield* this.go(590, lane); yield* this.go(700, lane); yield* this.face(E); yield* this.kick();
+    this.status = 'PCC phải: 2 bộ y tế và ca vàng';
+    yield* this.go(988, lane); yield* this.dock(988, rl + 4, S, 'y', rl); yield* this.release('yellow', 9); yield* this.go(988, lane); yield* this.face(E); yield* this.kick();
+    this.status = 'Đưa ca xanh về khu hồi phục';
+    yield* this.go(985, 600); yield* this.dock(985, R.L - HL - 4, 0, 'y', R.L - HL); yield* this.release('green', 9); yield* this.go(985, 900);
     this.status = 'Hoàn thành chương trình'; this.done = true;
   }
+  *dock(x, y, th, ax, to) { yield* this.face(th); yield* this.go(x, y, { back: true }); yield* this.face(th); yield* this.ram(ax, to, -1); }
   *samples() {
-    const F = this.field, all = F.of('sample'), seen = new Set(), tried = new Set(); let slot = 0;
-    const look = () => { const [x, y] = this.world(0, CLAW); for (const s of all) if (!s.holder && s.y > 895 && s.x < 290 && Math.hypot(s.x - x, s.y - y) < 24) seen.add(s); };
-    this.status = 'Quét khu cách ly tìm mẫu'; this.bg.push(this.arm(17, .7));
-    for (const [x, y, a0, a1] of ARCS) {
-      if (tried.size === 3 || this.t > 52) break;
-      const flip = Math.abs(wrap(rear(a0) - this.th)) > Math.abs(wrap(rear(a1) - this.th));
-      yield* this.go(x, y, { back: Math.cos(Math.atan2(x - this.bx, this.by - y) - this.th) < 0 }); yield* this.face(rear(flip ? a1 : a0), look); yield* this.face(rear(flip ? a0 : a1), look, 1.9);
-      for (const s of [...seen].filter(s => !tried.has(s)).sort((a, b) => a.y - b.y)) {
-        if (this.t > 52) break; tried.add(s); this.status = `Gắp mẫu ${tried.size}/3`;
-        if (yield* this.takeSample(s)) { this.status = `Đặt mẫu vào ô ${slot + 1} phòng xét nghiệm`; yield* this.putSample(R.SLOTS[slot++]); }
-        this.status = 'Quét khu cách ly tìm mẫu';
+    const all = this.field.of('sample'), seen = new Set(this.field.known ? all : []); // Junior: vị trí mẫu cố định, không cần rà
+    const look = () => { const [x, y] = this.world(0, ARMF - ARM * Math.cos(this.armA)); for (const s of all) if (!s.holder && s.y > 895 && s.x < 290 && Math.hypot(s.x - x, s.y - y) < 24) { if (!seen.has(s)) s.moved = 0; seen.add(s); } };
+    this.status = 'Quét khu cách ly tìm 3 mẫu'; this.bg.push(this.arm(HOVER, .9));
+    yield* this.go(815, 1006, { back: true }); yield* this.go(690, 868, { back: true });
+    let arcs = ARCS.slice(); const need = () => all.filter(s => R.slotOf(s) < 0 && !s.holder).length;
+    const free = () => { const e = this.empty(); return e.length === 1 && !this.held.some(Boolean) ? [0, 1, 2] : e.filter(k => !this.held[k]); }, open = () => { for (const s of seen) if (s.moved > 15) { s.moved = 0; seen.delete(s); } return [...seen].filter(s => !s.holder && R.slotOf(s) < 0); }; // mẫu bị xô xa thì coi như mất dấu, phải rà lại
+    const clear = ([x, y, a0, a1]) => open().every(s => [a0, (a0 + a1) / 2, a1].every(a => { const l = loc(x, y, rear(a), s.x, s.y); return Math.abs(l[0]) > 119 || Math.abs(l[1]) > 149; }));
+    let force = false;
+    while (need() && this.t < 55) {
+      while ((force || open().length < need()) && this.t < 47) {
+ // rà tiếp, bỏ qua cung nào sẽ đè lên mẫu đã thấy
+        let i = arcs.findIndex(clear); if (i < 0) { if (!force) break; if (!arcs.length) arcs = ARCS.slice(); i = 0; } force = false; const [x, y, a0, a1] = arcs.splice(i, 1)[0];
+        this.status = 'Quét khu cách ly tìm mẫu'; const flip = Math.abs(wrap(rear(a0) - this.th)) > Math.abs(wrap(rear(a1) - this.th));
+        yield* this.go(x, y, { back: 'auto', each: look }); yield* this.face(rear(flip ? a1 : a0), look); yield* this.face(rear(flip ? a0 : a1), look, 2);
       }
+      let b = this.best(this, open(), free()); if (!b.n) b = this.best(this, open(), free(), true);
+      if (b.n) {
+        const p = b.path[0]; this.status = `Tay gắp: mẫu ${4 - need()}/3 vào ngàm ${p.k + 1}`;
+        if (!(yield* this.takeSample(p))) { this.bad.push(p); for (const o of all) if (!o.holder && underFrame(this.local(o.x, o.y))) seen.add(o); } // khung bị cấn: biết thêm chỗ có mẫu
+        continue;
+      }
+      if (!this.held.some(Boolean)) { if (this.t > 46) break; force = true; continue; }
+      yield* this.toLab();
     }
+    if (this.held.some(Boolean)) yield* this.toLab();
   }
-  *nudge() { // chỉ quay một chút để đẩy đầu thanh dài khít vào thanh ngắn đang tựa vách
-    const [big, small] = this.field.of('beam'), gap = small.y - small.len / 2 - (big.y + 10), a = this.th;
-    const hit = gap < -1 || !!R.sat(R.beamBox(small), R.beamBox(big)); let q = 0; const y0 = big.y;
-    if (hit) { small.x -= 70; return; }
+  *toLab() { this.status = 'Khung ôm phòng xét nghiệm, nhả mẫu vào các ô'; const e = this.empty(), k = this.held.findIndex(Boolean), d = e.length === 1 ? e[0] - k : 0; yield* this.go(R.SLOTS[1][0] + d * PITCH, 862, { back: 'auto' }); yield* this.face(0); yield* this.putSamples(d); }
+  empty() { return [0, 1, 2].filter(i => !this.field.of('sample').some(s => R.slotOf(s) === i)); }
+  *nudge() { // quay rất nhẹ để đẩy đầu thanh dài khít vào thanh ngắn đang tựa vách
+    const [big, small] = this.field.of('beam'), gap = small.y - small.len / 2 - (big.y + 10), a = this.th; if (gap < -1) return;
+    let q = 0; const y0 = big.y;
     for (let t = 0; t < .5;) { t = Math.min(.5, t + this.dt); q = Math.min(gap, 26 * t / .5); this.th = a + .13 * t / .5; big.y = y0 + q * .53; big.rot = q / 266; yield; }
     for (let t = 0; t < .25;) { t = Math.min(.25, t + this.dt); this.th = a + .13 * (1 - t / .25); yield; }
   }
 
   // ---------- tự lái
-  *manualStart() { yield* this.load(); this.intake = true; this.spin = 1; this.bg.push(this.arm(17, .5)); this.status = 'Bạn đang điều khiển'; }
-  candidate() { const [x, y] = this.world(0, CLAW); if (this.claw_) return null; const s = this.field.of('sample').filter(s => !s.holder && R.slotOf(s) < 0).map(s => [s, Math.hypot(s.x - x, s.y - y)]).sort((a, b) => a[1] - b[1])[0]; return s && s[1] < 32 ? s[0] : null; }
+  *manualStart() { this.intake = true; this.spin = 1; this.status = 'Bạn đang điều khiển'; yield* this.arm(HOVER, .9); }
+  candidate() {
+    let top = null; for (const s of this.field.of('sample')) if (!s.holder && R.slotOf(s) < 0) for (const k of [0, 1, 2]) if (!this.held[k]) { const [x, y] = this.world((k - 1) * PITCH, CLAW), d = Math.hypot(s.x - x, s.y - y); if (d < 32 && (!top || d < top.d)) top = { s, k, d }; } return top;
+  }
   doPick() {
-    const s = this.candidate(); if (!s || this.proc) return false;
-    this.proc = function* () { yield* this.align(s.x, s.y, 0); yield* this.arm(0, .32); yield* this.anim('open', 0, .12); this.claw_ = s; s.holder = 'claw'; yield* this.arm(17, .28); }.call(this); return true;
+    const c = this.candidate(); if (!c || this.proc) return false;
+    this.proc = function* () { yield* this.align(c.s.x, c.s.y, c.k, 0); yield* this.arm(0, .3); this.held[c.k] = c.s; c.s.holder = 'claw'; yield* this.arm(HOVER, .28); }.call(this); return true;
   }
   doDrop(kind) {
     if (this.proc) return false; const run = f => { this.proc = f.call(this); return true; };
-    if (kind.startsWith('clamp')) return run(function* () { yield* this.release(kind); });
+    if (kind.startsWith('clamp')) return run(function* () { yield* this.unclamp(kind); });
     if (kind === 'kit') return this.clampL ? false : run(this.kick);
-    if (kind === 'sample') {
-      const [x, y] = this.world(0, CLAW), q = R.SLOTS.filter(s => this.field.free(this.claw_, ...s)).find(s => Math.hypot(s[0] - x, s[1] - y) < 30);
-      return run(function* () { if (q) yield* this.align(...q, 0); yield* this.arm(1, .32); const s = this.claw_; this.claw_ = null; s.holder = null; [s.x, s.y] = q || this.world(0, CLAW); this.field.clamp(s); this.field.settle(s); yield* this.anim('open', 1, .12); yield* this.arm(17, .28); });
-    }
-    return run(function* () { yield* this.eject(kind, 1); const l = this.world(0, 129); this.field.items.forEach(p => { if (p.type === 'patient') p.skip = Math.hypot(p.x - l[0], p.y - l[1]) < 90; }); this.spin = 1; this.intake = true; });
+    if (kind === 'sample') return run(function* () {
+      const [x, y] = this.world(0, CLAW), lab = Math.hypot(x - R.SLOTS[1][0], y - R.SLOTS[1][1]) < 40 && Math.abs(wrap(this.th)) < .3; if (lab) { yield* this.putSamples(); return; }
+      yield* this.arm(0, .3); yield* this.anim('open', 1, .12); this.held.forEach((s, k) => { if (!s) return; this.held[k] = null; s.holder = null;[s.x, s.y] = this.world((k - 1) * PITCH, CLAW); this.field.clamp(s); this.field.settle(s); }); yield* this.arm(HOVER, .28); this.open = 0;
+    });
+    return run(function* () { yield* this.release(kind, kind === 'yellow' ? 2 : 9); });
   }
   drive(f, t) {
     const dt = this.dt, lim = (a, b, m) => a + Math.max(-m, Math.min(m, b - a));
-    this.v = lim(this.v, f * SPEC.vmax, 1100 * dt); this.w = lim(this.w, t * 2.2, 11 * dt);
+    this.v = lim(this.v, f * SPEC.vmax, 1300 * dt); this.w = lim(this.w, t * 2.2, 11 * dt);
     if (Math.abs(this.v) < .01 && Math.abs(this.w) < 1e-4) return;
-    this.th = wrap(this.th + this.w * dt); this.x += Math.sin(this.th) * this.v * dt; this.y -= Math.cos(this.th) * this.v * dt;
-    this.keepIn(); this.shove(); const q = this.v * dt / WR, s = this.w * dt * TRACK / WR; this.turn[0] += q + s; this.turn[1] += q - s;
-    // trụ vừa nhả được hút lại khi robot đã rời xa
-    this.field.items.forEach(p => { if (p.skip && Math.hypot(p.x - this.x, p.y - this.y) > 230) p.skip = false; });
+    this.th = wrap(this.th + this.w * dt); const s = this.w * dt * TRACK / WR; this.turn[0] += s; this.turn[1] -= s; this.roll_(this.v * dt);
+    this.field.items.forEach(p => { if (p.skip > 1e6 && Math.hypot(p.x - this.x, p.y - this.y) > 230) p.skip = 0; }); // trụ vừa thả chỉ hút lại khi robot đã rời xa
   }
   step(dt, input) {
-    this.dt = dt; this.t = (this.t || 0) + dt; this.spinA += this.spin * 9 * dt;
+    this.dt = dt; this.t += dt; this.spinA += this.spin * 11 * dt;
     if (this.proc) { this.v = this.w = 0; if (this.proc.next().done) this.proc = null; } else if (input) this.drive(input.f, input.t);
+    this.sort(dt);
     for (const w of this.tweens) {
-      w.t = Math.min(1, w.t + dt / w.T); const e = ease(w.t), q = w.end(), it = w.it; if (it.type === 'beam') it.flat = w.t < .5 && it.flat;
+      w.t = Math.min(1, w.t + dt / w.T); const e = ease(w.t), q = w.end(), it = w.it;
       it.x = w.x + (q[0] - w.x) * e; it.y = w.y + (q[1] - w.y) * e; it.h = w.h + (q[2] - w.h) * e + w.arc * Math.sin(PI * e); it.rot = w.rot + wrap(q[3] - w.rot) * e; if (w.t >= 1) w.done?.();
     }
-    this.tweens = this.tweens.filter(w => w.t < 1); this.bg = this.bg.filter(p => !p.next().done);
+    this.tweens = this.tweens.filter(w => w.t < 1); const bg = this.bg; this.bg = []; this.bg.unshift(...bg.filter(p => !p.next().done));
     this.pose();
   }
 }

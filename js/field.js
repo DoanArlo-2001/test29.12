@@ -88,7 +88,7 @@ export class Field {
   put(o, x, y, h) { o.position.set(x - R.W / 2, h, y); }
   of(t) { return this.items.filter(i => i.type === t); }
 
-  setup({ colors, samples }) { // vị trí xuất phát như hình trong rulebook (trang 13)
+  setup({ colors, samples, known }) { this.known = known; // vị trí xuất phát như hình trong rulebook (trang 13)
     for (const it of this.items) Object.assign(it, { h: 0, rot: 0, holder: null, flat: it.type === 'beam' });
     this.of('sample').forEach((s, i) => { [s.x, s.y] = samples[i]; });
     this.of('kit').forEach((k, i) => { k.x = 884 + (i % 5) * 45.5; k.y = i < 5 ? 938 : 984; });

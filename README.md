@@ -14,15 +14,26 @@ rồi mở `http://localhost:8000`.
 
 ## Ba chế độ
 
-- **Tự chạy**: hai robot VEX IQ giống nhau chạy hai phương án. Đội A làm đủ, đội B bỏ nhiệm vụ mẫu.
-- **Tự lái**: WASD hoặc phím mũi tên để lái, mũi robot tự hút bệnh nhân, Space để gắp mẫu bằng tay sau, phím 1–7 để thả. Điện thoại có cần lái.
+- **Tự chạy**: hai robot VEX IQ giống nhau tự làm trọn bài trong 2 phút, mỗi robot có sai số ngẫu nhiên riêng.
+- **Tự lái**: WASD hoặc phím mũi tên để lái, mũi robot tự hút và phân loại bệnh nhân, Space để hạ tay gắp mẫu, phím 1–7 để thả. Điện thoại có cần lái.
 - **Xếp tay**: kéo quân bằng chuột hoặc ngón tay và xem điểm thay đổi. R hoặc chạm đúp để xoay thanh chắn, Ctrl+Z để hoàn tác.
 
 Junior dùng vị trí cố định. Senior xáo ngẫu nhiên mẫu và bệnh nhân, hai sân giống nhau, và có điểm trừ.
 
 ## Robot VEX IQ
 
-1 Brain, 6 motor, 2 van solenoid, 3 cảm biến quang, 1 cảm biến khoảng cách (12/12 cổng). Mâm xoay 12 ngăn phân loại bệnh nhân theo màu.
+Xuất phát với đủ 10 bộ y tế và 2 thanh chắn trên robot, nằm trọn trong khu 480 × 280 mm. Chọn góc nhìn "Cơ cấu robot" để xem từng phần, "Nhìn xuyên" để thấy vách phân loại.
+
+| Cơ cấu | Truyền động |
+|---|---|
+| Đế 4 bánh | 4 động cơ |
+| Intake hai trục | 1 động cơ |
+| Vách phân loại vào 3 ngăn, theo cảm biến màu | 1 động cơ |
+| Tay gắp mang khung 3 ngàm, ôm phòng xét nghiệm | 1 động cơ + khí nén nhả mẫu |
+| Chia 10 bộ y tế theo cặp | 1 động cơ |
+| Kẹp 2 thanh chắn, cửa 3 ngăn | khí nén, 2 van (4 mạch) |
+
+Thêm 2 cảm biến quang là đủ 12/12 cổng của một Brain.
 
 Mọi thông số nằm ở `SPEC` trong `js/robot.js`. Tốc độ motor, chu vi bánh và tầm cảm biến lấy từ VEX Knowledge Base. Tốc độ khi có tải, sai số góc và quãng đường, tỉ lệ đọc nhầm, hút trượt và gắp hụt là **giả định**, cần đo trên robot thật rồi sửa lại. Nút "Thử 100 trận" chạy lại với các số đó.
 

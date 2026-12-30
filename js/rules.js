@@ -36,7 +36,7 @@ export function makeLayout(cat) {
       if (samples.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > 64)) samples.push(p);
     }
   }
-  return { colors, samples };
+  return { colors, samples, known: cat !== 'senior' };
 }
 
 const inside = (it, z, r) => it.x - r >= z.x0 - .5 && it.x + r <= z.x1 + .5 && it.y - r >= z.y0 - .5 && it.y + r <= z.y1 + .5;
