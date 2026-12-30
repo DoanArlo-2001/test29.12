@@ -12,7 +12,11 @@ python3 -m http.server 8000
 
 rồi mở `http://localhost:8000`.
 
-## Ba chế độ
+## Bàn thử cảm biến
+
+`cam-bien.html` mô phỏng 6 thiết bị thế hệ 2: công tắc va chạm, LED cảm ứng, quang học, khoảng cách, thị giác AI và quán tính trong Brain. Tầm đo và sai số lấy từ VEX Knowledge Base, tên lệnh Python đối chiếu với `api.vex.com/iq2/llms.txt`. Đây không phải trang chính thức của VEX.
+
+## Ba chế độ của sa bàn
 
 - **Tự chạy**: hai robot VEX IQ giống nhau tự làm trọn bài trong 2 phút, mỗi robot có sai số ngẫu nhiên riêng.
 - **Tự lái**: WASD hoặc phím mũi tên để lái, mũi robot tự hút và phân loại bệnh nhân, Space để hạ tay gắp mẫu, phím 1–7 để thả. Điện thoại có cần lái.
@@ -42,7 +46,8 @@ Mọi thông số nằm ở `SPEC` trong `js/robot.js`. Tốc độ motor, chu v
 - `js/rules.js`: kích thước sân, vùng, luật tính điểm
 - `js/field.js`: sân và quân
 - `js/robot.js`: robot VEX IQ, thông số, chương trình tự động (`plan`)
-- `js/vexparts.js`: linh kiện VEX IQ
+- `js/vexparts.js`: linh kiện VEX IQ (thanh dầm, bánh răng, bánh xe, motor, khí nén) dựng theo số đo VEX công bố
+- `cam-bien.html`, `cam-bien.css`, `js/cam-bien/`: trang bàn thử cảm biến; `devices.js` cũng dùng cho robot
 - `js/world.js`, `js/textures.js`: ánh sáng, bàn, vật liệu, hậu kỳ
 - `js/main.js`: trận đấu, giao diện, góc máy
 - `vendor/three`: three.js r180 (giấy phép MIT)

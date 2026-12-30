@@ -13,7 +13,7 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 world.setLevel(qs.has('q') ? +qs.get('q') : coarse ? 1 : 2);
 const A = new Field('A', world.whiteboard), B = new Field('B', world.whiteboard), fields = [A, B];
 scene.add(A.root, B.root);
-const ra = new Robot(A, 'MEDI-IQ', 0xc4211f), rb = new Robot(B, 'CARE-IQ', 0x1b62b5), robots = [ra, rb];
+const ra = new Robot(A, 'MEDI-IQ', 0xd22630), rb = new Robot(B, 'CARE-IQ', 0x0077c8), robots = [ra, rb];
 
 const DUR = 120;
 const S = { mode: 'auto', cat: 'senior', run: false, ended: false, t: DUR, speed: 1, faults: { A: 0, B: 0 }, layout: null, undo: [], labels: true, dims: false, cam: 'main' };

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bàn thử cảm biến VEX IQ</title>
+<meta name="claude:search" content="Mô phỏng 3D các cảm biến VEX IQ thế hệ 2: công tắc va chạm, LED cảm ứng, cảm biến quang học, khoảng cách, thị giác AI và cảm biến quán tính trong Brain. Nhấn, chạm, kéo vật và xoay thiết bị để xem số đo trên màn hình Brain. Phòng thí nghiệm ảo, sensor simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="cam-bien.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Bàn thử cảm biến 3D"></canvas>
+<div id="tags"></div>
+<header><div><h1>Bàn thử cảm biến VEX IQ</h1><p>Thiết bị thế hệ 2. Bản mô phỏng không chính thức, dựng theo tài liệu của VEX.</p></div><div class="tools"><button id="home">Góc nhìn đầu</button><button id="q">Đồ hoạ</button></div></header>
+<nav id="nav" aria-label="Chọn thiết bị"></nav>
+<main id="panel"></main>
+<p id="loading">Đang dựng thiết bị…</p>
+<script type="module" src="js/cam-bien/app.js"></script>
+</body>
+</html>
