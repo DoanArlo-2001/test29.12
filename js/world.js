@@ -85,7 +85,7 @@ export function createWorld(canvas, { single = false } = {}) {
       vertexShader: 'uniform mat4 textureMatrix;varying vec4 vUv;varying vec3 vW;void main(){vUv=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader: `uniform vec3 color;uniform sampler2D tDiffuse;varying vec4 vUv;varying vec3 vW;
         void main(){vec2 u=vUv.xy/vUv.w;vec3 c=vec3(0.);float t=0.;
-          for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++){float w=exp(-float(x*x+y*y)*.35);c+=min(texture2D(tDiffuse,u+vec2(x,y)*.0014).rgb,vec3(3.))*w;t+=w;}
+          for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++){float w=exp(-float(x*x+y*y)*.35);c+=min(texture2D(tDiffuse,u+vec2(x,y)*.0014).rgb,vec3(${single ? ".7" : "3."}))*w;t+=w;}
           float f=1.-max(0.,dot(normalize(cameraPosition-vW),vec3(0.,1.,0.)));
           gl_FragColor=vec4(c/t,.07+.55*pow(f,4.));
           #include <tonemapping_fragment>
