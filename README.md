@@ -12,6 +12,10 @@ python3 -m http.server 8000
 
 rồi mở `http://localhost:8000`.
 
+## Học đề
+
+`hoc-de.html` chỉ có một sân, dành cho học sinh tìm hiểu đề: 5 bài học (các khu, mẫu, thanh chắn, bộ y tế, bệnh nhân), làm cả đề, lái robot hoặc xem robot tự chạy. Kéo quân, hoặc bấm quân rồi bấm nơi muốn đặt; điểm và lời giải thích hiện ngay. Mã ở `js/hoc-de.js`, dùng chung `rules.js`, `field.js`, `robot.js`, `world.js`.
+
 ## Bàn thử cảm biến
 
 `cam-bien.html` mô phỏng 6 thiết bị thế hệ 2: công tắc va chạm, LED cảm ứng, quang học, khoảng cách, thị giác AI và quán tính trong Brain. Tầm đo và sai số lấy từ VEX Knowledge Base, tên lệnh Python đối chiếu với `api.vex.com/iq2/llms.txt`. Đây không phải trang chính thức của VEX.

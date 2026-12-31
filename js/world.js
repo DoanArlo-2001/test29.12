@@ -23,7 +23,9 @@ function hall() { // phòng thi đấu, chỉ dùng để chụp thành ánh sá
   return s;
 }
 
-export function createWorld(canvas) {
+// single: chỉ dựng bàn cho một sân (tâm z = 5,905) thay vì hai sân nối nhau
+export function createWorld(canvas, { single = false } = {}) {
+  const zc = single ? 5.905 : 0;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
@@ -36,7 +38,7 @@ export function createWorld(canvas) {
   renderer.toneMapping = tm;
   scene.background = cube.texture; scene.backgroundBlurriness = .16; scene.backgroundIntensity = .8;
 
-  const sun = new THREE.DirectionalLight(0xfff1de, 2.5); sun.position.set(-13, 27, 9); sun.castShadow = true;
+  const sun = new THREE.DirectionalLight(0xfff1de, 2.5); sun.position.set(-13, 27, 9 + zc); sun.target.position.z = zc; scene.add(sun.target); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 5, far: 60 });
   sun.shadow.bias = -.0003; sun.shadow.normalBias = .02; sun.shadow.radius = 5; scene.add(sun);
   const fill = new THREE.DirectionalLight(0xdbe8ff, .55); fill.position.set(16, 14, -14); scene.add(fill);
@@ -47,20 +49,20 @@ export function createWorld(canvas) {
   ground.rotation.x = -Math.PI / 2; ground.position.y = FLOOR; scene.add(ground);
   const sh = canvasTex(256, 512, (g, w, h) => { g.filter = 'blur(22px)'; g.fillStyle = 'rgba(18,10,4,.85)'; g.fillRect(52, 58, w - 104, h - 116); });
   const contact = new THREE.Mesh(new THREE.PlaneGeometry(24, 40), new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false }));
-  contact.rotation.x = -Math.PI / 2; contact.position.y = FLOOR + .02; scene.add(contact);
+  contact.rotation.x = -Math.PI / 2; contact.position.set(0, FLOOR + .02, zc); if (single) contact.scale.y = .6;  scene.add(contact);
 
   // bàn phủ vải đen xếp nếp
   const cloth = new THREE.MeshStandardMaterial({ color: 0x1a1c21, roughness: .95, side: THREE.DoubleSide });
-  const hx = 6.75, hz = 12.85, n = 1100, m = 10, pos = [], idx = [], per = 4 * (hx + hz);
+  const hx = 6.75, hz = single ? 6.95 : 12.85, n = 1100, m = 10, pos = [], idx = [], per = 4 * (hx + hz);
   for (let i = 0; i <= n; i++) {
     let s = i / n * per, x, z, nx = 0, nz = 0;
     if (s < 2 * hz) { x = hx; z = -hz + s; nx = 1; } else if ((s -= 2 * hz) < 2 * hx) { z = hz; x = hx - s; nz = 1; } else if ((s -= 2 * hx) < 2 * hz) { x = -hx; z = hz - s; nx = -1; } else { s -= 2 * hz; z = -hz; x = -hx + s; nz = -1; }
     const f = i / n * per, fold = Math.sin(f * 6.1) * .5 + Math.sin(f * 9.7 + 1) * .3 + Math.sin(f * 3.3) * .25;
-    for (let j = 0; j <= m; j++) { const v = j / m, a = (.05 + .17 * v) * fold * Math.min(1, v * 5) + .16 * v; pos.push(x + nx * a, -.19 + v * (FLOOR + .22), z + nz * a); if (i < n && j < m) { const q = i * (m + 1) + j; idx.push(q, q + 1, q + m + 1, q + 1, q + m + 2, q + m + 1); } }
+    for (let j = 0; j <= m; j++) { const v = j / m, a = (.05 + .17 * v) * fold * Math.min(1, v * 5) + .16 * v; pos.push(x + nx * a, -.19 + v * (FLOOR + .22), z + nz * a + zc); if (i < n && j < m) { const q = i * (m + 1) + j; idx.push(q, q + 1, q + m + 1, q + 1, q + m + 2, q + m + 1); } }
   }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setIndex(idx); sg.computeVertexNormals();
   const skirt = new THREE.Mesh(sg, cloth); skirt.receiveShadow = true; scene.add(skirt);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, .06, hz * 2), cloth); top.position.y = -.21; top.receiveShadow = true; scene.add(top);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, .06, hz * 2), cloth); top.position.set(0, -.21, zc); top.receiveShadow = true; scene.add(top);
 
   // thành gỗ: 2 vách dài 2402 × 20 × 65, 2 vách đầu, vách giữa 1143 × 19 × 70
   const plank = (len, h, t, x, z, rot, seed) => {
@@ -68,14 +70,15 @@ export function createWorld(canvas) {
     const w = new THREE.Mesh(new RoundedBoxGeometry(len, h + .18, t, 3, .018), mat);
     w.position.set(x, h / 2 - .09, z); w.rotation.y = rot; w.castShadow = w.receiveShadow = true; scene.add(w);
   };
-  plank(24.02, .65, .2, -5.815, 0, Math.PI / 2, 11); plank(24.02, .65, .2, 5.815, 0, -Math.PI / 2, 23);
-  plank(11.43, .65, .2, 0, 11.91, 0, 37); plank(11.43, .65, .2, 0, -11.91, Math.PI, 41); plank(11.43, .7, .19, 0, 0, 0, 59);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(11.43, .17, 23.62), new THREE.MeshStandardMaterial({ color: 0xcfa36a })); base.position.y = -.09; scene.add(base);
+  const len = single ? 12.21 : 24.02, zw = single ? 5.91 : 0;
+  plank(len, .65, .2, -5.815, zw, Math.PI / 2, 11); plank(len, .65, .2, 5.815, zw, -Math.PI / 2, 23);
+  plank(11.43, .65, .2, 0, 11.91, 0, 37); if (!single) plank(11.43, .65, .2, 0, -11.91, Math.PI, 41); plank(11.43, single ? .65 : .7, .19, 0, 0, 0, 59);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(11.43, .17, single ? 11.81 : 23.62), new THREE.MeshStandardMaterial({ color: 0xcfa36a })); base.position.set(0, -.09, zc); scene.add(base);
 
   const whiteboard = new THREE.MeshPhysicalMaterial({ color: 0xe9e9e6, roughness: .3, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .8 });
 
   // phản chiếu của mặt bảng trắng bóng
-  const mirror = new Reflector(new THREE.PlaneGeometry(11.43, 23.62), {
+  const mirror = new Reflector(new THREE.PlaneGeometry(11.43, single ? 11.81 : 23.62), {
     textureWidth: 1024, textureHeight: 1024, multisample: 0,
     shader: {
       uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
@@ -91,7 +94,7 @@ export function createWorld(canvas) {
     },
   });
   mirror.material.transparent = true; mirror.material.depthWrite = false;
-  mirror.rotation.x = -Math.PI / 2; mirror.position.y = .0062; scene.add(mirror);
+  mirror.rotation.x = -Math.PI / 2; mirror.position.set(0, .0062, zc); scene.add(mirror);
   const reflect = mirror.onBeforeRender;
   mirror.onBeforeRender = function (r, s, c) { if (!s.overrideMaterial) reflect.call(this, r, s, c); };
 
@@ -105,7 +108,7 @@ export function createWorld(canvas) {
   composer.addPass(ao); composer.addPass(new OutputPass());
 
   let level = 2;
-  const w = { shift: 0, shiftY: 0, renderer, scene, camera, controls, whiteboard, THREE,
+  const w = { size: () => [innerWidth, innerHeight], shift: 0, shiftY: 0, renderer, scene, camera, controls, whiteboard, THREE,
     get level() { return level; },
     setLevel(l) {
       level = l; ao.enabled = l > 1; mirror.visible = l > 0;
@@ -113,7 +116,7 @@ export function createWorld(canvas) {
       w.resize();
     },
     resize() {
-      const W = innerWidth, H = innerHeight, d = Math.min(devicePixelRatio, [1, 1.5, 2][level]);
+      const [W, H] = w.size(), d = Math.min(devicePixelRatio, [1, 1.5, 2][level]);
       renderer.setPixelRatio(d); renderer.setSize(W, H, false); composer.setPixelRatio(d); composer.setSize(W, H);
       camera.aspect = W / H; w.shift || w.shiftY ? camera.setViewOffset(W, H, w.shift, w.shiftY * H, W, H) : camera.clearViewOffset(); camera.updateProjectionMatrix();
     },
