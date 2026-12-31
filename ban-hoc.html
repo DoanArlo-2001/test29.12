@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bàn học VEX IQ</title>
+<meta name="claude:search" content="Bàn học 3D về thiết bị điện tử và bộ khí nén VEX IQ. Học sinh cắm dây, nối ống khí, điều khiển động cơ, cảm biến, xi lanh, rồi lập trình bằng khối lệnh hoặc Python qua các bài từ dễ đến khó. Phòng thí nghiệm robot ảo, coding simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="ban-hoc.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Bàn thiết bị VEX IQ 3D"></canvas>
+<div id="tags"></div>
+<header>
+  <button id="menu" aria-expanded="false">Danh sách bài</button><h1>Bàn học VEX IQ</h1><p id="prog"></p>
+  <nav id="tools" aria-label="Công cụ">
+    <button data-tool="look" aria-pressed="true">Quan sát</button><button data-tool="wire" aria-pressed="false">Cắm dây</button><button data-tool="tube" aria-pressed="false">Nối ống</button>
+    <i></i><button id="cam">Góc nhìn</button><button id="names" aria-pressed="true">Nhãn</button><button id="snd" aria-pressed="true">Âm thanh</button><button id="gfx">Đồ hoạ</button><button id="clean">Làm lại bàn</button>
+  </nav>
+</header>
+<section id="lesson" class="panel" aria-label="Bài học"></section>
+<section id="work" class="panel" aria-label="Bảng làm việc">
+  <div id="tabs" role="tablist"><button role="tab" data-tab="lesson">Bài học</button><button role="tab" data-tab="code">Lập trình</button><button role="tab" data-tab="manual">Điều khiển</button><button role="tab" data-tab="graph">Đồ thị</button><button role="tab" data-tab="air">Sơ đồ khí</button></div>
+  <div class="pane" id="p-lesson"></div>
+  <div class="pane" id="p-code">
+    <div class="runbar"><button id="run">Chạy</button><button id="step">Từng lệnh</button><button id="pause" disabled>Tạm dừng</button><select id="speed" aria-label="Tốc độ mô phỏng"><option value="1">1× tốc độ</option><option value=".5">0,5× chậm</option><option value=".2">0,2× rất chậm</option><option value="2">2× nhanh</option></select></div>
+    <p id="msg" role="status"></p>
+    <div class="modebar"><div class="seg"><button id="m-blk" aria-pressed="true">Khối lệnh</button><button id="m-py" aria-pressed="false">Python</button></div><button id="undo">Hoàn tác</button><button id="orig">Mã ban đầu</button></div>
+    <div id="cats" role="group" aria-label="Nhóm lệnh"></div><div id="pal"></div>
+    <div id="acts"><button data-a="up">Lên</button><button data-a="down">Xuống</button><button data-a="wrap">Bọc lặp mãi</button><button data-a="dup">Nhân đôi</button><button data-a="del">Xoá</button></div>
+    <div id="blocks"></div>
+    <div id="editor"><pre id="gut" aria-hidden="true"></pre><div><pre id="hl" aria-hidden="true"></pre><textarea id="py" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Mã Python"></textarea></div></div>
+    <pre id="out" hidden></pre>
+  </div>
+  <div class="pane" id="p-manual"></div>
+  <div class="pane" id="p-graph"><div id="sigs"></div><canvas id="plot" aria-label="Đồ thị theo thời gian"></canvas><p class="hint">Mỗi hàng là 10 giây gần nhất. Bật tối đa 4 tín hiệu.</p></div>
+  <div class="pane" id="p-air"><canvas id="airmap" aria-label="Sơ đồ mạch khí"></canvas><p class="hint" id="airtxt"></p></div>
+</section>
+<div id="env" role="group" aria-label="Thao tác trên bàn"></div>
+<div id="pop" hidden></div>
+<dialog id="list" aria-label="Danh sách bài"></dialog>
+<p id="loading">Đang dựng thiết bị…</p>
+<script type="module" src="js/ban-hoc/app.js"></script>
+</body>
+</html>

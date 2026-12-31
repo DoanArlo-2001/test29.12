@@ -47,7 +47,7 @@ export function createStage(canvas) {
   const ao = new GTAOPass(scene, camera, 4, 4); ao.updateGtaoMaterial({ radius: 11, distanceExponent: 1.5, thickness: 8, scale: 1.1, samples: 12 }); composer.addPass(ao); composer.addPass(new OutputPass());
 
   let level = 2; const inset = { x: 0, y: 0, w: 1, h: 1 }; // vùng trống không bị bảng điều khiển che (tỉ lệ)
-  const S = { h: innerHeight, renderer, scene, camera, controls, inset, desk, get level() { return level; },
+  const S = { h: innerHeight, renderer, scene, camera, controls, inset, desk, pad, get level() { return level; },
     ambient(k) { sun.intensity = 2.3 * k; fill.intensity = .5 * k; scene.environmentIntensity = .08 + .62 * k; scene.backgroundIntensity = .06 + .72 * k; },
     span(cx, half) { sun.target.position.set(cx, 0, 0); sun.position.set(cx - 420, 620, 300); Object.assign(sun.shadow.camera, { left: -half, right: half, top: half * .75, bottom: -half * .75, near: 50, far: 2600 }); sun.shadow.camera.updateProjectionMatrix(); },
     setLevel(l) { level = l; ao.enabled = l > 1; const s = l > 1 ? 4096 : 2048; sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; S.resize(); },

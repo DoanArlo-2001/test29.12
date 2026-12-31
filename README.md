@@ -60,3 +60,13 @@ Mọi thông số nằm ở `SPEC` trong `js/robot.js`. Tốc độ motor, chu v
 - `js/world.js`, `js/textures.js`: ánh sáng, bàn, vật liệu, hậu kỳ
 - `js/main.js`: trận đấu, giao diện, góc máy
 - `vendor/three`: three.js r180 (giấy phép MIT)
+
+## Bàn học VEX IQ (`ban-hoc.html`)
+
+Bàn 3D để học thiết bị điện tử và bộ khí nén VEX IQ thế hệ 2, gồm 24 bài từ dễ đến khó và một bàn tự do.
+
+- Công cụ: quan sát, cắm dây vào 12 cổng, nối ống khí, điều khiển tay, đồ thị, sơ đồ khí.
+- Lập trình bằng khối lệnh hoặc Python. Khối và mã là hai cách nhìn của cùng một chương trình.
+- `js/ban-hoc/py.js` trình chạy Python thu nhỏ; `sim.js` mô phỏng thiết bị và lệnh VEX; `lessons.js` nội dung bài; `blocks.js` khối lệnh; `bench.js` mô hình 3D; `app.js` giao diện.
+- Mở thẳng một bài bằng `#mã-bài`, ví dụ `ban-hoc.html#noiong`.
+- Lưu lượng bơm, thể tích xi lanh và áp suất tối thiểu là giả định, nên áp suất chỉ hiện theo phần trăm.
